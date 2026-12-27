@@ -254,6 +254,32 @@ func test_entity_hits() -> void:
 			break
 	check(hit.get("target") == Rules.Target.SHIELD, "shield that swept past the drop's angle this frame still blocks")
 	entity.free()
+	for late_frames in [1, 4, 8, 12]:
+		entity = make_entity(Rules.Kind.RAIN, 0.0, spawn)
+		hit = {}
+		var frames := 0
+		for i in 120:
+			frames += 1
+			var late := frames > 20 + late_frames
+			hit = entity.step(DT, 0.0 if late else PI)
+			if not hit.is_empty():
+				break
+		if late_frames < 12:
+			check(hit.get("target") == Rules.Target.SHIELD, "shield arriving %d frames late still sweeps the drop (dist %.1f)" % [late_frames, entity.dist])
+			check(entity.dist >= Rules.FIRE_RADIUS + entity.radius - 0.5, "late block resolves before the fire")
+		else:
+			check(hit.get("target") == Rules.Target.FIRE, "shield arriving far too late misses")
+		entity.free()
+	entity = make_entity(Rules.Kind.STORM, 0.0, spawn)
+	hit = {}
+	frames = 0
+	for i in 120:
+		frames += 1
+		hit = entity.step(DT, 0.0 if frames > 20 + 6 else PI)
+		if not hit.is_empty():
+			break
+	check(hit.get("target") == Rules.Target.SHIELD, "storm caught by a shield arriving 6 frames after its launch crosses")
+	entity.free()
 	entity = make_entity(Rules.Kind.STORM, 0.0, 240.0)
 	var start_dist := entity.dist
 	entity.step(DT, PI)

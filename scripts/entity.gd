@@ -42,7 +42,8 @@ func step(delta: float, shield_angle: float, shield_prev_angle: float = NAN) -> 
 	update_visual(delta)
 	update_marker()
 	var guard := Rules.SHIELD_RADIUS + Rules.SHIELD_REACH + block_radius
-	if previous.length() > guard and dist <= guard:
+	var inner := Rules.SHIELD_RADIUS - Rules.SHIELD_REACH - block_radius
+	if dist <= guard and dist > inner:
 		var spread: float = asin(clampf(block_radius / maxf(dist, block_radius), 0.0, 1.0))
 		if covered_by(shield_angle, spread):
 			return {"kind": kind, "target": Rules.Target.SHIELD}

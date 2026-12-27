@@ -2,6 +2,7 @@ config_version=5
 
 [application]
 
+config/version="0.2.0"
 config/name="Ember Guard"
 config/icon="res://assets/art/icon.png"
 run/main_scene="res://scenes/main.tscn"

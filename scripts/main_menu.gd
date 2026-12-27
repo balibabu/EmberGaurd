@@ -6,11 +6,15 @@ signal how_to_pressed
 
 @onready var root: Control = $Root
 @onready var best_digits: DigitRow = $Root/BestRow/BestDigits
+@onready var version_label: Label = $Root/Version
 @onready var play_button: TextureButton = $Root/Play
 @onready var how_to_button: Button = $Root/HowTo
 
 
 func _ready() -> void:
+	version_label.text = "v%s" % ProjectSettings.get_setting("application/config/version")
+	if ResourceLoader.exists("res://scripts/build_info.gd"):
+		version_label.text += "  build %s" % load("res://scripts/build_info.gd").new().ID
 	UiTheme.apply(root)
 	Audio.attach_clicks(root)
 	UiTheme.icon_button(play_button, "play", 84.0)

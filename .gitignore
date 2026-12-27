@@ -3,3 +3,4 @@
 build/
 screenshots/*.png
 screenshots/*.import
+scripts/build_info.gd
