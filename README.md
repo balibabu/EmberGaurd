@@ -24,25 +24,40 @@ adb install build/emberguard-debug.apk   # Android (arm64, minSdk 24)
 
 ```bash
 tools/test.sh        # headless rule/simulation suite (godot -- --autotest)
-tools/shots.sh       # full play-through screenshots into screenshots/ (Xvfb)
+tools/shots.sh       # full play-through screenshots into screenshots/ (Xvfb, menu, how-to, pause, game over)
 tools/export.sh      # debug + release APK and Linux build into build/
 ```
 
-All art, the bitmap font and all sound effects are generated, nothing is hand-drawn or downloaded:
+## Art
+
+Characters, campfire, shield, effects, UI, backgrounds and the logo come from the Ember Guard sprite pack (1080p canvas, every cell centred, Lilita One for the lettering). The sheets live in `assets/art/sheets/`, the layered portrait background in `assets/art/background/`; `scripts/art.gd` mirrors the pack's atlas (rows, frame counts, fps) and `scripts/sheet_anim.gd` plays any row of a sheet.
 
 ```bash
-python3 tools/make_sprites.py   # assets/sprites (PIL)
-python3 tools/make_font.py      # assets/fonts (5x7 bitmap font, BMFont format)
+python3 tools/make_ui.py        # 9-slices the ribbon panel into dialog + tall variants (PIL)
+python3 tools/make_icon.py      # app icons composed from the campfire + blaze frames (PIL)
 python3 tools/make_audio.py     # assets/audio (pure-Python WAV synthesis)
+tools/make_background.py        # re-renders the portrait clearing with the pit under the campfire
 ```
+
+`tools/make_background.py` needs the pack's own SVG generator (`tools/sprite_pack/make_sprites.py`, patched so the portrait pit sits at 42% height like the campfire) and runs with `resvg-py`, `fonttools` and `pillow` installed, e.g. `uv run --with resvg-py --with fonttools --with pillow tools/make_background.py`.
+
+Textures are imported with linear filtering and mipmaps (smooth art drawn at 1/3 scale); the background and the large fire/fx sheets use VRAM compression to keep mobile memory down.
 
 ## Layout
 
 ```
-scripts/rules.gd       the whole design brief as constants and pure functions
-scripts/main.gd        game loop: state machine, spawning, collision resolution
-scripts/entity.gd      raindrop / storm drop / moth / firefly behaviour
-scripts/campfire.gd    flame animation, fuel ring, extinguish
+scripts/rules.gd       the design brief as constants and pure functions (geometry follows the art: orbit 190px at 1080 = 63px logical, 50-degree shield)
+scripts/art.gd         sheet atlas definitions, frame lookup, badge cache
+scripts/sheet_anim.gd  row animation for any sheet cell size
+scripts/main.gd        game loop: state machine, spawning, collision resolution, effects
+scripts/entity.gd      raindrop / storm drop / moth / firefly behaviour (body turns toward the fire, face stays upright)
+scripts/campfire.gd    blaze / steady / low flames by fuel, hurt, extinguish, smoke, firelight glow
+scripts/fx.gd          one-shot sheet effects (splash, storm splash, moth burst, steam, catch, spark)
+scripts/popup.gd       floating +N score popups built from the digit sheet
+scripts/digit_row.gd   score and best rows built from the digit sheet
+scripts/hud.gd         score, streak badge, fuel bar, hint arrows, mute and pause
+scripts/how_to_play.gd illustrated how-to-play overlay (menu and pause)
+scripts/main_menu.gd   logo, play, how-to-play, best score
 scripts/bot.gd         naive auto-player used by tests and screenshots
 scripts/save_data.gd   autoload: best score and mute flag (user://emberguard.cfg)
 scripts/audio.gd       autoload: pooled sound effects and looping ambience

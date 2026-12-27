@@ -7,13 +7,13 @@ enum GameState { MENU, PLAYING, PAUSED, GAME_OVER }
 
 const VIEW_SIZE := Vector2(360, 640)
 const FIRE_ANCHOR := Vector2(0.5, 0.42)
-const FIRE_RADIUS := 22.0
-const RING_RADIUS := 26.0
-const SHIELD_RADIUS := 44.0
-const SHIELD_HALF_ARC := 32.5 * PI / 180.0
+const FIRE_RADIUS := 40.0
+const SHIELD_RADIUS := 190.0 * Art.SCALE
+const SHIELD_REACH := 13.0
+const SHIELD_HALF_ARC := 25.0 * PI / 180.0
 const SHIELD_SPEED := 480.0 * PI / 180.0
 const SHIELD_FLASH_TIME := 0.09
-const SPAWN_MARGIN := 18.0
+const SPAWN_MARGIN := 30.0
 const FAIRNESS_WINDOW := 0.5
 const FAIRNESS_SEPARATION := 55.0 * PI / 180.0
 const FUEL_MAX := 100.0
@@ -35,28 +35,14 @@ const SPEED_RAMP_FACTOR := 0.25
 
 const COLORS := {
 	"bg_outer": Color("121726"),
-	"bg_inner": Color("1C253B"),
-	"log": Color("4A2E25"),
-	"flame_outer": Color("F06E26"),
-	"flame_core": Color("FFE478"),
-	"shield": Color("7CE0D3"),
-	"rain": Color("3B9EFF"),
-	"storm": Color("A8D8FF"),
-	"storm_core": Color("2553B8"),
-	"moth": Color("FF3B6B"),
-	"moth_dark": Color("69142B"),
 	"firefly": Color("FFD94A"),
-	"firefly_glow": Color("FFA726"),
-	"text": Color("F5F3EC"),
-	"danger": Color("E83F4B"),
-	"white": Color("FFFFFF"),
 }
 
 const KIND_INFO := {
-	Kind.RAIN: {"radius": 5.0, "speed": 165.0, "frames": 2, "fps": 6.0},
-	Kind.STORM: {"radius": 8.0, "speed": STORM_MAX_SPEED, "frames": 2, "fps": 8.0},
-	Kind.MOTH: {"radius": 9.0, "speed": 135.0, "frames": 3, "fps": 10.0},
-	Kind.FIREFLY: {"radius": 6.0, "speed": 105.0, "frames": 4, "fps": 10.0},
+	Kind.RAIN: {"radius": 12.0, "block": 24.0, "speed": 165.0, "anim": "raindrop", "face": "raindropFace"},
+	Kind.STORM: {"radius": 14.0, "block": 28.0, "speed": STORM_MAX_SPEED, "anim": "storm", "face": "stormFace"},
+	Kind.MOTH: {"radius": 14.0, "block": 26.0, "speed": 135.0, "anim": "moth", "face": ""},
+	Kind.FIREFLY: {"radius": 12.0, "block": 22.0, "speed": 105.0, "anim": "firefly", "face": ""},
 }
 
 const PHASES := [

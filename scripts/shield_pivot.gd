@@ -3,15 +3,17 @@ extends Node2D
 
 var flash_left := 0.0
 
-@onready var shield_sprite: Sprite2D = $Shield
+@onready var shield_sprite: SheetAnim = $Shield
+
+
+func _ready() -> void:
+	shield_sprite.finished.connect(_on_shield_finished)
+	Art.apply(shield_sprite, "shield", "idle")
 
 
 func _process(delta: float) -> void:
 	if flash_left > 0.0:
-		flash_left -= delta
-		if flash_left <= 0.0:
-			flash_left = 0.0
-			shield_sprite.frame = 0
+		flash_left = maxf(flash_left - delta, 0.0)
 
 
 func turn(direction: int, delta: float) -> void:
@@ -24,4 +26,8 @@ func arc_angle() -> float:
 
 func flash() -> void:
 	flash_left = Rules.SHIELD_FLASH_TIME
-	shield_sprite.frame = 1
+	Art.apply(shield_sprite, "shield", "block")
+
+
+func _on_shield_finished() -> void:
+	Art.apply(shield_sprite, "shield", "idle")

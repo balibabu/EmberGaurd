@@ -38,6 +38,8 @@ func run_all() -> void:
 	test_spawn_distance()
 	test_outcomes()
 	test_entity_hits()
+	test_campfire_look()
+	test_how_to_play()
 	test_run_and_retry()
 	test_pause_and_menu()
 	test_bot_run()
@@ -145,15 +147,18 @@ func make_entity(kind: Rules.Kind, p_angle: float, p_dist: float) -> Entity:
 
 
 func test_entity_hits() -> void:
-	var entity := make_entity(Rules.Kind.RAIN, 0.0, 60.0)
+	var spawn: float = Rules.SHIELD_RADIUS + Rules.SHIELD_REACH + 30.0
+	var entity := make_entity(Rules.Kind.RAIN, 0.0, spawn)
 	var hit := {}
 	for i in 40:
 		hit = entity.step(DT, 0.0)
 		if not hit.is_empty():
 			break
 	check(hit.get("target") == Rules.Target.SHIELD, "rain in front of shield is blocked")
+	check(entity.dist > Rules.FIRE_RADIUS + entity.radius, "blocked rain stops before reaching the fire")
+	check(entity.dist > Rules.SHIELD_RADIUS - Rules.SHIELD_REACH, "blocked rain stops at the shield arc")
 	entity.free()
-	entity = make_entity(Rules.Kind.RAIN, 0.0, 60.0)
+	entity = make_entity(Rules.Kind.RAIN, 0.0, spawn)
 	hit = {}
 	for i in 120:
 		hit = entity.step(DT, PI)
@@ -161,9 +166,10 @@ func test_entity_hits() -> void:
 			break
 	check(hit.get("target") == Rules.Target.FIRE, "rain behind shield hits fire")
 	entity.free()
-	entity = make_entity(Rules.Kind.RAIN, 0.0, 60.0)
+	entity = make_entity(Rules.Kind.RAIN, 0.0, spawn)
 	hit = {}
-	var edge: float = Rules.SHIELD_HALF_ARC + asin(5.0 / 49.0) - 0.02
+	var guard: float = Rules.SHIELD_RADIUS + Rules.SHIELD_REACH + entity.block_radius
+	var edge: float = Rules.SHIELD_HALF_ARC + asin(entity.block_radius / guard) - 0.02
 	for i in 120:
 		hit = entity.step(DT, edge)
 		if not hit.is_empty():
@@ -189,6 +195,55 @@ func test_entity_hits() -> void:
 	check(entity.dist < 120.0 - 100.0, "moth closes in steadily")
 	check(absf(entity.travel_angle() - 0.0) <= 0.2, "moth wobble stays within band")
 	entity.free()
+
+
+func test_campfire_look() -> void:
+	var main := make_main()
+	check(main.campfire.fire.anim == "blaze", "full fuel shows the blaze animation")
+	main.campfire.set_fuel(0.5)
+	check(main.campfire.fire.anim == "steady", "half fuel shows the steady flame")
+	main.campfire.set_fuel(0.1)
+	check(main.campfire.fire.anim == "low", "low fuel shows the low flame")
+	main.campfire.hit_flash(Color.WHITE)
+	check(main.campfire.fire.anim == "hurt", "a hit plays the hurt animation")
+	main.campfire.set_fuel(0.5)
+	check(main.campfire.fire.anim == "hurt", "fuel changes do not interrupt the hurt animation")
+	main.campfire.extinguish_now()
+	check(main.campfire.extinguished and main.campfire.fire.anim == "extinguish", "extinguishing plays the extinguish animation")
+	check(main.campfire.logs.anim == "charredBack" and main.campfire.front.anim == "charredFront", "campfire shows charred logs")
+	main.campfire.reset()
+	check(not main.campfire.extinguished and main.campfire.fire.anim == "blaze" and main.campfire.logs.anim == "back", "reset relights the campfire")
+	main.hud.update_run(10, 2, 0.0, true, 1.0)
+	check(not main.hud.badge.visible, "no streak badge below a streak of 5")
+	main.hud.update_run(10, 6, 0.0, true, 1.0)
+	check(main.hud.badge.visible and main.hud.badge.texture == Art.badge(2), "streak badge shows x2")
+	main.hud.update_run(10, 21, 0.0, true, 0.6)
+	check(main.hud.badge.texture == Art.badge(5) and is_equal_approx(main.hud.fuel_fill.size.x, main.hud.FUEL_WIDTH * 0.6), "badge climbs to x5 and the fuel bar follows fuel")
+	main.hud.update_run(10, 21, 0.0, true, 0.2)
+	check(main.hud.fuel_fill.texture == main.hud.fill_low, "fuel below a quarter switches to the low fill")
+	main.free()
+
+
+func test_how_to_play() -> void:
+	var main: Main = load("res://scenes/main.tscn").instantiate()
+	get_tree().root.add_child(main)
+	main.set_process(false)
+	check(not main.how_to.visible, "how-to hidden at boot")
+	main.show_how_to()
+	check(main.how_to.visible and main.menu.visible, "how-to opens over the menu")
+	main.how_to.close()
+	check(not main.how_to.visible and main.menu.visible, "how-to closes back to the menu")
+	main.start_game()
+	main.show_how_to()
+	check(not main.how_to.visible, "how-to ignored during play")
+	main.pause_game()
+	main.show_how_to()
+	check(main.how_to.visible and not main.pause_menu.visible and main.get_tree().paused, "how-to opens over pause and keeps the game paused")
+	main.how_to.close()
+	check(not main.how_to.visible and main.pause_menu.visible, "closing how-to returns to the pause menu")
+	main.resume_game()
+	check(main.state == Rules.GameState.PLAYING and not main.get_tree().paused, "resume works after the how-to detour")
+	main.free()
 
 
 func make_main() -> Main:
@@ -265,12 +320,14 @@ func test_run_and_retry() -> void:
 	var main := make_main()
 	check(main.state == Rules.GameState.PLAYING, "game starts in playing state")
 	check(main.fuel == 100.0 and main.score == 0 and main.streak == 0, "run starts with full fuel and zero score")
+	check(is_equal_approx(main.hud.fuel_fill.size.x, main.hud.FUEL_WIDTH), "fuel bar starts full")
 	var frames := 0
 	while main.state == Rules.GameState.PLAYING and not main.dying and frames < 60 * 120:
 		main.step(DT)
 		frames += 1
 	check(main.state == Rules.GameState.PLAYING and main.dying, "idle shield eventually runs out of fuel")
 	check(main.fuel == 0.0, "fuel clamps to zero on death")
+	check(main.hud.fuel_fill.size.x == 0.0, "fuel bar empties on death")
 	check(main.projectiles.get_child_count() == 0, "projectiles cleared on death")
 	check(not main.shield.visible, "shield hidden on death")
 	finish_dying(main)

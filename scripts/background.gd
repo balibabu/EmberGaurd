@@ -1,18 +1,31 @@
 class_name Background
 extends Node2D
 
-const IMAGE_SIZE := Vector2(480, 800)
+const SOURCE := Vector2(1080, 1920)
+const LAYERS := [
+	preload("res://assets/art/background/portrait_back.png"),
+	preload("res://assets/art/background/portrait_front.png"),
+]
 
 var view := Rules.VIEW_SIZE
+var layers: Array[Sprite2D] = []
 
-@onready var picture: Sprite2D = $Texture
+
+func _ready() -> void:
+	for texture in LAYERS:
+		var layer := Sprite2D.new()
+		layer.texture = texture
+		add_child(layer)
+		layers.append(layer)
+	configure(view, view * 0.5)
 
 
 func configure(p_view: Vector2, _p_focus: Vector2) -> void:
 	view = p_view
-	var cover := maxf(view.x / IMAGE_SIZE.x, view.y / IMAGE_SIZE.y)
-	picture.scale = Vector2(cover, cover)
-	picture.position = view * 0.5
+	var cover := maxf(view.x / SOURCE.x, view.y / SOURCE.y)
+	for layer in layers:
+		layer.scale = Vector2(cover, cover)
+		layer.position = view * 0.5
 	queue_redraw()
 
 

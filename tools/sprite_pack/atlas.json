@@ -1,0 +1,460 @@
+{
+ "about": "Uniform grids, frames run left to right. Draw every cell centred on the object's position.",
+ "shieldOrbitRadius": 190,
+ "sheets": {
+  "fire": {
+   "file": "sheets/fire.png",
+   "frameWidth": 384,
+   "frameHeight": 384,
+   "anims": {
+    "blaze": {
+     "row": 0,
+     "col": 0,
+     "frames": 8,
+     "fps": 12,
+     "loop": true
+    },
+    "steady": {
+     "row": 1,
+     "col": 0,
+     "frames": 8,
+     "fps": 12,
+     "loop": true
+    },
+    "low": {
+     "row": 2,
+     "col": 0,
+     "frames": 8,
+     "fps": 12,
+     "loop": true
+    },
+    "hurt": {
+     "row": 3,
+     "col": 0,
+     "frames": 4,
+     "fps": 14,
+     "loop": false
+    },
+    "extinguish": {
+     "row": 4,
+     "col": 0,
+     "frames": 7,
+     "fps": 10,
+     "loop": false
+    },
+    "smoke": {
+     "row": 5,
+     "col": 0,
+     "frames": 8,
+     "fps": 8,
+     "loop": true
+    }
+   }
+  },
+  "fireNoFace": {
+   "file": "sheets/fire_noface.png",
+   "frameWidth": 384,
+   "frameHeight": 384,
+   "anims": {
+    "blaze": {
+     "row": 0,
+     "col": 0,
+     "frames": 8,
+     "fps": 12,
+     "loop": true
+    },
+    "steady": {
+     "row": 1,
+     "col": 0,
+     "frames": 8,
+     "fps": 12,
+     "loop": true
+    },
+    "low": {
+     "row": 2,
+     "col": 0,
+     "frames": 8,
+     "fps": 12,
+     "loop": true
+    },
+    "hurt": {
+     "row": 3,
+     "col": 0,
+     "frames": 4,
+     "fps": 14,
+     "loop": false
+    },
+    "extinguish": {
+     "row": 4,
+     "col": 0,
+     "frames": 7,
+     "fps": 10,
+     "loop": false
+    },
+    "smoke": {
+     "row": 5,
+     "col": 0,
+     "frames": 8,
+     "fps": 8,
+     "loop": true
+    }
+   }
+  },
+  "campfire": {
+   "file": "sheets/campfire.png",
+   "frameWidth": 384,
+   "frameHeight": 384,
+   "anims": {
+    "back": {
+     "row": 0,
+     "col": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": true
+    },
+    "front": {
+     "row": 0,
+     "col": 1,
+     "frames": 1,
+     "fps": 1,
+     "loop": true
+    },
+    "charredBack": {
+     "row": 0,
+     "col": 2,
+     "frames": 1,
+     "fps": 1,
+     "loop": true
+    },
+    "charredFront": {
+     "row": 0,
+     "col": 3,
+     "frames": 1,
+     "fps": 1,
+     "loop": true
+    }
+   }
+  },
+  "shield": {
+   "file": "sheets/shield.png",
+   "frameWidth": 192,
+   "frameHeight": 224,
+   "anims": {
+    "idle": {
+     "row": 0,
+     "col": 0,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    },
+    "block": {
+     "row": 1,
+     "col": 0,
+     "frames": 6,
+     "fps": 18,
+     "loop": false
+    }
+   }
+  },
+  "creatures": {
+   "file": "sheets/creatures.png",
+   "frameWidth": 192,
+   "frameHeight": 192,
+   "anims": {
+    "raindrop": {
+     "row": 0,
+     "col": 0,
+     "frames": 6,
+     "fps": 10,
+     "loop": true
+    },
+    "raindropFace": {
+     "row": 1,
+     "col": 0,
+     "frames": 6,
+     "fps": 6,
+     "loop": true
+    },
+    "storm": {
+     "row": 2,
+     "col": 0,
+     "frames": 6,
+     "fps": 10,
+     "loop": true
+    },
+    "stormFace": {
+     "row": 3,
+     "col": 0,
+     "frames": 6,
+     "fps": 6,
+     "loop": true
+    },
+    "moth": {
+     "row": 4,
+     "col": 0,
+     "frames": 6,
+     "fps": 14,
+     "loop": true
+    },
+    "firefly": {
+     "row": 5,
+     "col": 0,
+     "frames": 6,
+     "fps": 10,
+     "loop": true
+    }
+   }
+  },
+  "fx": {
+   "file": "sheets/fx.png",
+   "frameWidth": 256,
+   "frameHeight": 256,
+   "anims": {
+    "splash": {
+     "row": 0,
+     "col": 0,
+     "frames": 8,
+     "fps": 18,
+     "loop": false
+    },
+    "stormSplash": {
+     "row": 1,
+     "col": 0,
+     "frames": 8,
+     "fps": 18,
+     "loop": false
+    },
+    "mothBurst": {
+     "row": 2,
+     "col": 0,
+     "frames": 8,
+     "fps": 18,
+     "loop": false
+    },
+    "steam": {
+     "row": 3,
+     "col": 0,
+     "frames": 8,
+     "fps": 10,
+     "loop": false
+    },
+    "fireflyCatch": {
+     "row": 4,
+     "col": 0,
+     "frames": 8,
+     "fps": 18,
+     "loop": false
+    },
+    "shieldSpark": {
+     "row": 5,
+     "col": 0,
+     "frames": 6,
+     "fps": 18,
+     "loop": false
+    }
+   }
+  },
+  "ui": {
+   "file": "sheets/ui.png",
+   "frameWidth": 160,
+   "frameHeight": 160,
+   "anims": {
+    "play": {
+     "row": 0,
+     "col": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": true
+    },
+    "pause": {
+     "row": 0,
+     "col": 1,
+     "frames": 1,
+     "fps": 1,
+     "loop": true
+    },
+    "restart": {
+     "row": 0,
+     "col": 2,
+     "frames": 1,
+     "fps": 1,
+     "loop": true
+    },
+    "soundOn": {
+     "row": 0,
+     "col": 3,
+     "frames": 1,
+     "fps": 1,
+     "loop": true
+    },
+    "soundOff": {
+     "row": 0,
+     "col": 4,
+     "frames": 1,
+     "fps": 1,
+     "loop": true
+    },
+    "home": {
+     "row": 0,
+     "col": 5,
+     "frames": 1,
+     "fps": 1,
+     "loop": true
+    },
+    "left": {
+     "row": 1,
+     "col": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": true
+    },
+    "right": {
+     "row": 1,
+     "col": 1,
+     "frames": 1,
+     "fps": 1,
+     "loop": true
+    },
+    "x1": {
+     "row": 1,
+     "col": 2,
+     "frames": 1,
+     "fps": 1,
+     "loop": true
+    },
+    "x2": {
+     "row": 1,
+     "col": 3,
+     "frames": 1,
+     "fps": 1,
+     "loop": true
+    },
+    "x3": {
+     "row": 1,
+     "col": 4,
+     "frames": 1,
+     "fps": 1,
+     "loop": true
+    },
+    "x5": {
+     "row": 1,
+     "col": 5,
+     "frames": 1,
+     "fps": 1,
+     "loop": true
+    }
+   }
+  },
+  "digits": {
+   "file": "sheets/digits.png",
+   "frameWidth": 96,
+   "frameHeight": 128,
+   "anims": {
+    "0": {
+     "row": 0,
+     "col": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": true
+    },
+    "1": {
+     "row": 0,
+     "col": 1,
+     "frames": 1,
+     "fps": 1,
+     "loop": true
+    },
+    "2": {
+     "row": 0,
+     "col": 2,
+     "frames": 1,
+     "fps": 1,
+     "loop": true
+    },
+    "3": {
+     "row": 0,
+     "col": 3,
+     "frames": 1,
+     "fps": 1,
+     "loop": true
+    },
+    "4": {
+     "row": 0,
+     "col": 4,
+     "frames": 1,
+     "fps": 1,
+     "loop": true
+    },
+    "5": {
+     "row": 0,
+     "col": 5,
+     "frames": 1,
+     "fps": 1,
+     "loop": true
+    },
+    "6": {
+     "row": 0,
+     "col": 6,
+     "frames": 1,
+     "fps": 1,
+     "loop": true
+    },
+    "7": {
+     "row": 0,
+     "col": 7,
+     "frames": 1,
+     "fps": 1,
+     "loop": true
+    },
+    "8": {
+     "row": 0,
+     "col": 8,
+     "frames": 1,
+     "fps": 1,
+     "loop": true
+    },
+    "9": {
+     "row": 0,
+     "col": 9,
+     "frames": 1,
+     "fps": 1,
+     "loop": true
+    },
+    "+": {
+     "row": 0,
+     "col": 10,
+     "frames": 1,
+     "fps": 1,
+     "loop": true
+    },
+    "×": {
+     "row": 0,
+     "col": 11,
+     "frames": 1,
+     "fps": 1,
+     "loop": true
+    },
+    "-": {
+     "row": 0,
+     "col": 12,
+     "frames": 1,
+     "fps": 1,
+     "loop": true
+    }
+   }
+  }
+ },
+ "fuelBar": {
+  "frame": "sheets/fuel_frame.png",
+  "fill": "sheets/fuel_fill.png",
+  "fillLow": "sheets/fuel_fill_low.png",
+  "fillOffset": [
+   112,
+   36
+  ],
+  "fillSize": [
+   500,
+   40
+  ]
+ }
+}

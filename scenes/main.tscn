@@ -1,14 +1,14 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/background.gd" id="2"]
-[ext_resource type="Texture2D" path="res://assets/sprites/bg_clearing.png" id="3"]
 [ext_resource type="PackedScene" path="res://scenes/campfire.tscn" id="4"]
 [ext_resource type="PackedScene" path="res://scenes/shield_pivot.tscn" id="5"]
 [ext_resource type="PackedScene" path="res://scenes/hud.tscn" id="6"]
 [ext_resource type="PackedScene" path="res://scenes/main_menu.tscn" id="7"]
 [ext_resource type="PackedScene" path="res://scenes/pause_menu.tscn" id="8"]
 [ext_resource type="PackedScene" path="res://scenes/game_over.tscn" id="9"]
+[ext_resource type="PackedScene" path="res://scenes/how_to_play.tscn" id="10"]
 
 [node name="Main" type="Node"]
 script = ExtResource("1")
@@ -17,9 +17,6 @@ script = ExtResource("1")
 
 [node name="Background" type="Node2D" parent="World"]
 script = ExtResource("2")
-
-[node name="Texture" type="Sprite2D" parent="World/Background"]
-texture = ExtResource("3")
 
 [node name="Arena" type="Node2D" parent="World"]
 position = Vector2(180, 268.8)
@@ -38,6 +35,8 @@ position = Vector2(180, 268.8)
 
 [node name="GameOver" parent="." instance=ExtResource("9")]
 
+[node name="HowToPlay" parent="." instance=ExtResource("10")]
+
 [connection signal="retry_pressed" from="GameOver" to="." method="start_game"]
 [connection signal="menu_pressed" from="GameOver" to="." method="go_to_menu"]
 [connection signal="pause_pressed" from="HUD" to="." method="pause_game"]
@@ -46,3 +45,6 @@ position = Vector2(180, 268.8)
 [connection signal="resume_pressed" from="PauseMenu" to="." method="resume_game"]
 [connection signal="restart_pressed" from="PauseMenu" to="." method="start_game"]
 [connection signal="menu_pressed" from="PauseMenu" to="." method="go_to_menu"]
+[connection signal="how_to_pressed" from="PauseMenu" to="." method="show_how_to"]
+[connection signal="how_to_pressed" from="MainMenu" to="." method="show_how_to"]
+[connection signal="closed" from="HowToPlay" to="." method="on_how_to_closed"]

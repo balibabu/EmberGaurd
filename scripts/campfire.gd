@@ -1,85 +1,93 @@
 class_name Campfire
 extends Node2D
 
-const GLOW := preload("res://assets/sprites/glow.png")
-const FPS := 8.0
+const BLAZE_ABOVE := 0.66
+const STEADY_ABOVE := 0.33
 const DIE_FLICKER_TIME := 0.3
-const LOW_TINT := Color(0.95, 0.42, 0.36)
 
 var fuel := 1.0
 var extinguished := false
 var time := 0.0
 var flash_left := 0.0
-var flash_color := Color.WHITE
 var flicker_fast := 0.0
 var die_flicker := 0.0
-var swell_left := 0.0
-var frame_time := 0.0
 
-@onready var flame: Sprite2D = $Flame
-@onready var smoke: CPUParticles2D = $Smoke
-@onready var embers: CPUParticles2D = $Embers
+@onready var firelight: Sprite2D = $Firelight
+@onready var logs: SheetAnim = $Logs
+@onready var fire: SheetAnim = $Fire
+@onready var front: SheetAnim = $Front
+
+
+func _ready() -> void:
+	fire.finished.connect(_on_fire_finished)
+	reset()
 
 
 func _process(delta: float) -> void:
 	time += delta
 	flash_left = maxf(flash_left - delta, 0.0)
 	flicker_fast = maxf(flicker_fast - delta, 0.0)
-	swell_left = maxf(swell_left - delta, 0.0)
+	fire.speed_scale = 3.0 if flicker_fast > 0.0 else 1.0
+	firelight.modulate.a = 0.3 + 0.7 * fuel
 	if die_flicker > 0.0:
 		die_flicker -= delta
+		fire.modulate = Color(1.8, 1.8, 1.6) if int(time * 30.0) % 2 == 0 else Color(0.6, 0.6, 0.7)
 		if die_flicker <= 0.0:
 			extinguish_now()
-	if not extinguished:
-		frame_time += delta * FPS * (3.0 if flicker_fast > 0.0 else 1.0)
-		flame.frame = int(frame_time) % 4
-		update_look()
-	queue_redraw()
 
 
-func update_look() -> void:
-	var s := 0.72 + 0.28 * fuel
-	if swell_left > 0.0:
-		s += 0.18 * sin(swell_left / 0.25 * PI)
-	flame.scale = Vector2(s, s)
-	var tint := Color.WHITE.lerp(LOW_TINT, (1.0 - fuel) * 0.8)
-	if flash_left > 0.0:
-		tint = flash_color
-	if die_flicker > 0.0:
-		tint = tint * (1.8 if int(time * 40.0) % 2 == 0 else 0.35)
-	flame.modulate = tint
+func tier_anim() -> String:
+	if fuel > BLAZE_ABOVE:
+		return "blaze"
+	if fuel > STEADY_ABOVE:
+		return "steady"
+	return "low"
+
+
+func sync_flame() -> void:
+	if extinguished or fire.anim == "hurt":
+		return
+	var wanted := tier_anim()
+	if fire.anim != wanted:
+		Art.apply(fire, "fire", wanted)
 
 
 func set_fuel(value: float) -> void:
 	fuel = clampf(value, 0.0, 1.0)
+	sync_flame()
 
 
 func reset() -> void:
 	fuel = 1.0
 	extinguished = false
-	flash_left = 0.0
-	flicker_fast = 0.0
 	die_flicker = 0.0
-	swell_left = 0.0
-	frame_time = 0.0
-	flame.visible = true
-	smoke.emitting = false
-	embers.emitting = true
-	update_look()
-	queue_redraw()
+	flicker_fast = 0.0
+	fire.modulate = Color.WHITE
+	fire.speed_scale = 1.0
+	Art.apply(logs, "campfire", "back")
+	Art.apply(front, "campfire", "front")
+	Art.apply(fire, "fire", "blaze")
+	firelight.modulate.a = 1.0
 
 
-func hit_flash(color: Color, duration := 0.12) -> void:
-	flash_color = color
+func hit_flash(_color: Color, duration := 0.12) -> void:
+	if extinguished:
+		return
 	flash_left = duration
+	Art.apply(fire, "fire", "hurt")
 
 
 func flicker_rapidly(duration := 0.6) -> void:
+	if extinguished:
+		return
+	hit_flash(Color.WHITE)
 	flicker_fast = duration
 
 
 func swell() -> void:
-	swell_left = 0.25
+	fire.scale = Vector2.ONE * Art.SCALE * 1.15
+	var tween := create_tween()
+	tween.tween_property(fire, "scale", Vector2.ONE * Art.SCALE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func extinguish() -> void:
@@ -89,38 +97,16 @@ func extinguish() -> void:
 func extinguish_now() -> void:
 	extinguished = true
 	die_flicker = 0.0
-	flame.visible = false
-	embers.emitting = false
-	smoke.restart()
+	flicker_fast = 0.0
+	fire.modulate = Color.WHITE
+	fire.speed_scale = 1.0
+	Art.apply(logs, "campfire", "charredBack")
+	Art.apply(front, "campfire", "charredFront")
+	Art.apply(fire, "fire", "extinguish")
 
 
-func flicker_amount() -> float:
-	var f := sin(time * 9.0) * 0.5 + sin(time * 23.0) * 0.5
-	if flicker_fast > 0.0:
-		f += sin(time * 60.0) * 1.5
-	return f
-
-
-func _draw() -> void:
-	if extinguished:
-		return
-	var f := flicker_amount()
-	var glow_size := 30.0 * (0.55 + 0.45 * fuel) + f * 2.0
-	if swell_left > 0.0:
-		glow_size += 6.0 * sin(swell_left / 0.25 * PI)
-	var glow_color := Rules.COLORS["flame_outer"]
-	glow_color.a = 0.22 + 0.18 * fuel
-	if flash_left > 0.0:
-		glow_color = Color(flash_color, glow_color.a)
-	draw_texture_rect(GLOW, Rect2(-glow_size, -glow_size, glow_size * 2.0, glow_size * 2.0), false, glow_color)
-	draw_arc(Vector2.ZERO, Rules.RING_RADIUS, 0.0, TAU, 64, Color(1, 1, 1, 0.12), 3.0)
-	draw_arc(Vector2.ZERO, Rules.RING_RADIUS, -PI / 2.0, -PI / 2.0 + TAU * fuel, 64, ring_color(), 3.0)
-
-
-func ring_color() -> Color:
-	if fuel >= 0.5:
-		return Rules.COLORS["firefly"]
-	if fuel >= 0.25:
-		return Rules.COLORS["flame_outer"]
-	var pulse := 0.6 + 0.4 * (0.5 + 0.5 * sin(time * 12.0))
-	return Color(Rules.COLORS["danger"], pulse)
+func _on_fire_finished() -> void:
+	if fire.anim == "hurt":
+		sync_flame()
+	elif fire.anim == "extinguish":
+		Art.apply(fire, "fire", "smoke")

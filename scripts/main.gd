@@ -13,6 +13,7 @@ const EntityScene := preload("res://scenes/entity.tscn")
 @onready var menu: MainMenu = $MainMenu
 @onready var pause_menu: PauseMenu = $PauseMenu
 @onready var game_over_ui: GameOverScreen = $GameOver
+@onready var how_to: HowToPlay = $HowToPlay
 
 var state: Rules.GameState = Rules.GameState.MENU
 var score := 0
@@ -102,7 +103,7 @@ func step(delta: float) -> void:
 		if not hit.is_empty():
 			resolve_hit(entity, hit)
 	campfire.set_fuel(fuel / Rules.FUEL_MAX)
-	hud.update_run(score, streak, hint_time, moved_left and moved_right)
+	hud.update_run(score, streak, hint_time, moved_left and moved_right, fuel / Rules.FUEL_MAX)
 	if fuel <= 0.0:
 		begin_game_over()
 
@@ -134,7 +135,7 @@ func start_game() -> void:
 	pause_menu.hide()
 	game_over_ui.hide()
 	hud.show_game(true)
-	hud.update_run(score, streak, hint_time, false)
+	hud.update_run(score, streak, hint_time, false, 1.0)
 
 
 func begin_game_over() -> void:
@@ -148,7 +149,7 @@ func begin_game_over() -> void:
 	Audio.play("extinguish")
 	Audio.set_fire_lit(false)
 	shield.hide()
-	hud.update_run(score, streak, hint_time, true)
+	hud.update_run(score, streak, hint_time, true, 0.0)
 
 
 func pause_game() -> void:
@@ -186,6 +187,19 @@ func go_to_menu() -> void:
 	menu.open(SaveData.best_score)
 
 
+func show_how_to() -> void:
+	if state == Rules.GameState.PAUSED:
+		pause_menu.hide()
+	elif state != Rules.GameState.MENU:
+		return
+	how_to.open()
+
+
+func on_how_to_closed() -> void:
+	if state == Rules.GameState.PAUSED:
+		pause_menu.show()
+
+
 func toggle_mute() -> void:
 	SaveData.set_muted(not SaveData.muted)
 	hud.set_muted(SaveData.muted)
@@ -214,35 +228,46 @@ func resolve_hit(entity: Entity, hit: Dictionary) -> void:
 	fuel = clampf(fuel + outcome["fuel"], 0.0, Rules.FUEL_MAX)
 	freeze_timer = maxf(freeze_timer, outcome["freeze"])
 	shake = maxf(shake, outcome["shake"])
+	var impact := entity.position.normalized() * Rules.FIRE_RADIUS * 0.8
 	if hit["target"] == Rules.Target.SHIELD:
+		var edge := entity.position.normalized() * Rules.SHIELD_RADIUS
 		match hit["kind"]:
 			Rules.Kind.RAIN:
 				shield.flash()
-				Burst.spawn(arena, entity.position, "rain", entity.position.normalized())
+				Fx.spawn(arena, edge, "splash")
 				Audio.play("block_rain", 1.0, -4.0)
 			Rules.Kind.STORM:
 				shield.flash()
-				Burst.spawn(arena, entity.position, "storm", entity.position.normalized())
+				Fx.spawn(arena, edge, "stormSplash")
 				Audio.play("block_heavy", 1.1)
 			Rules.Kind.MOTH:
 				shield.flash()
-				Burst.spawn(arena, entity.position, "moth", entity.position.normalized())
+				Fx.spawn(arena, edge, "mothBurst")
 				Audio.play("block_heavy", 0.9)
+			_:
+				pass
+		if outcome["points"] > 0:
+			ScorePopup.spawn(arena, edge * 1.25, "+%d" % outcome["points"])
 	else:
 		match hit["kind"]:
 			Rules.Kind.RAIN:
-				campfire.hit_flash(Rules.COLORS["rain"].lerp(Rules.COLORS["white"], 0.6), 0.12)
+				campfire.hit_flash(Color.WHITE, 0.12)
+				Fx.spawn(arena, impact, "steam")
 				Audio.play("fizzle", 1.0)
 			Rules.Kind.STORM:
-				campfire.hit_flash(Rules.COLORS["storm"], 0.16)
+				campfire.hit_flash(Color.WHITE, 0.16)
+				Fx.spawn(arena, impact, "stormSplash", 0.8)
 				Audio.play("fizzle", 0.85)
 			Rules.Kind.MOTH:
 				campfire.flicker_rapidly()
+				Fx.spawn(arena, impact, "mothBurst", 0.8)
 				Audio.play("fizzle", 0.7)
-		Burst.spawn(arena, entity.position.normalized() * 8.0, "fire", entity.position.normalized().rotated(PI) * 0.4 + Vector2.UP)
+			_:
+				pass
 	if outcome["catch"]:
 		campfire.swell()
-		Burst.spawn(arena, Vector2.ZERO, "catch")
+		Fx.spawn(arena, impact, "fireflyCatch")
+		ScorePopup.spawn(arena, Vector2(0, -66), "+%d" % int(outcome["fuel"]), Rules.COLORS["firefly"])
 		Audio.chime(streak)
 	projectiles.remove_child(entity)
 	entity.queue_free()
