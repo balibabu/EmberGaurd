@@ -11,6 +11,8 @@ var age := 0.0
 var wobble_phase := 0.0
 var flash_left := 0.0
 var launched := false
+var spawn_dist := 0.0
+var marker: EdgeMarker
 
 @onready var sprite: SheetAnim = $Sprite
 @onready var face: SheetAnim = $Face
@@ -20,6 +22,7 @@ func setup(p_kind: Rules.Kind, p_angle: float, p_dist: float, speed_scale: float
 	kind = p_kind
 	angle = p_angle
 	dist = p_dist
+	spawn_dist = p_dist
 	wobble_phase = rng.randf() * TAU
 	var info: Dictionary = Rules.KIND_INFO[kind]
 	radius = info["radius"]
@@ -29,7 +32,7 @@ func setup(p_kind: Rules.Kind, p_angle: float, p_dist: float, speed_scale: float
 	apply_skin()
 
 
-func step(delta: float, shield_angle: float) -> Dictionary:
+func step(delta: float, shield_angle: float, shield_prev_angle: float = NAN) -> Dictionary:
 	age += delta
 	advance(delta)
 	var previous := position
@@ -37,14 +40,31 @@ func step(delta: float, shield_angle: float) -> Dictionary:
 	if kind != Rules.Kind.FIREFLY:
 		sprite.rotation = (position - previous).angle()
 	update_visual(delta)
+	update_marker()
 	var guard := Rules.SHIELD_RADIUS + Rules.SHIELD_REACH + block_radius
 	if previous.length() > guard and dist <= guard:
 		var spread: float = asin(clampf(block_radius / maxf(dist, block_radius), 0.0, 1.0))
-		if Rules.angular_distance(travel_angle(), shield_angle) <= Rules.SHIELD_HALF_ARC + spread:
+		if covered_by(shield_angle, spread):
+			return {"kind": kind, "target": Rules.Target.SHIELD}
+		if not is_nan(shield_prev_angle) and covered_by(shield_prev_angle, spread):
 			return {"kind": kind, "target": Rules.Target.SHIELD}
 	if dist <= Rules.FIRE_RADIUS + radius:
 		return {"kind": kind, "target": Rules.Target.FIRE}
 	return {}
+
+
+func covered_by(shield_angle: float, spread: float) -> bool:
+	return Rules.angular_distance(travel_angle(), shield_angle) <= Rules.SHIELD_HALF_ARC + spread
+
+
+func update_marker() -> void:
+	if marker == null:
+		return
+	marker.visible = dist > spawn_dist - Rules.EDGE_CUE_RANGE
+	if marker.visible:
+		var view := get_viewport_rect().size
+		marker.position = Vector2.from_angle(angle) * Rules.edge_distance(angle, view) - position
+		marker.rotation = angle
 
 
 func advance(delta: float) -> void:
@@ -79,6 +99,10 @@ func apply_skin() -> void:
 	if face.visible:
 		Art.apply(face, "creatures", info["face"])
 	modulate = Color.WHITE
+	if marker == null:
+		marker = EdgeMarker.new()
+		add_child(marker)
+		marker.visible = false
 
 
 func update_visual(delta: float) -> void:

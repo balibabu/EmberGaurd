@@ -46,11 +46,11 @@ Textures are imported with linear filtering and mipmaps (smooth art drawn at 1/3
 ## Layout
 
 ```
-scripts/rules.gd       the design brief as constants and pure functions (geometry follows the art: orbit 190px at 1080 = 63px logical, 50-degree shield)
+scripts/rules.gd       the design brief as constants and pure functions (geometry follows the art: orbit 190px at 1080 = 63px logical, shield arc measured from the shield art)
+scripts/entity.gd      raindrop / storm drop / moth / firefly behaviour (body turns toward the fire, face stays upright); edge cues and the swept shield test live here
 scripts/art.gd         sheet atlas definitions, frame lookup, badge cache
 scripts/sheet_anim.gd  row animation for any sheet cell size
 scripts/main.gd        game loop: state machine, spawning, collision resolution, effects
-scripts/entity.gd      raindrop / storm drop / moth / firefly behaviour (body turns toward the fire, face stays upright)
 scripts/campfire.gd    blaze / steady / low flames by fuel, hurt, extinguish, smoke, firelight glow
 scripts/fx.gd          one-shot sheet effects (splash, storm splash, moth burst, steam, catch, spark)
 scripts/popup.gd       floating +N score popups built from the digit sheet
@@ -64,6 +64,10 @@ scripts/audio.gd       autoload: pooled sound effects and looping ambience
 tools/                 generators, test / screenshot / export scripts
 tests/test_runner.gd   in-game test node spawned by `-- --autotest`
 ```
+
+## Fairness on a narrow screen
+
+The fire is only 180px from the side edges but 269/371px from the top and bottom, so side spawns get far less run-up. Threats therefore spawn just inside the edge (so a storm's telegraph is always on screen), their speed is scaled by the visible run-up (`lane_factor`, 0.7 on the sides up to 1.0 from the bottom), and a pulsing arrow cue marks where anything enters the screen. The shield's hit arc is measured from the shield art so a drop overlapping the sprite is always blocked, and a shield that sweeps over a drop's angle within a frame still counts.
 
 ## Android release signing
 

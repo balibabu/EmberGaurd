@@ -9,11 +9,15 @@ const VIEW_SIZE := Vector2(360, 640)
 const FIRE_ANCHOR := Vector2(0.5, 0.42)
 const FIRE_RADIUS := 40.0
 const SHIELD_RADIUS := 190.0 * Art.SCALE
-const SHIELD_REACH := 13.0
-const SHIELD_HALF_ARC := 25.0 * PI / 180.0
+const SHIELD_REACH := 11.0
+const SHIELD_HALF_ARC := 29.0 * PI / 180.0
 const SHIELD_SPEED := 480.0 * PI / 180.0
 const SHIELD_FLASH_TIME := 0.09
-const SPAWN_MARGIN := 30.0
+const SPAWN_INSET := 12.0
+const LANE_REFERENCE := 170.0
+const LANE_MIN := 0.7
+const EDGE_INSET := 24.0
+const EDGE_CUE_RANGE := 36.0
 const FAIRNESS_WINDOW := 0.5
 const FAIRNESS_SEPARATION := 55.0 * PI / 180.0
 const FUEL_MAX := 100.0
@@ -135,19 +139,30 @@ static func fair_angle(prev_kind: int, prev_angle: float, prev_time: float, kind
 	return wrapf(prev_angle + side * away, 0.0, TAU)
 
 
-static func spawn_distance(angle: float, view: Vector2) -> float:
-	var origin := FIRE_ANCHOR * view
-	var dir := Vector2.from_angle(angle)
+static func ray_to_rect(origin: Vector2, dir: Vector2, rect: Rect2) -> float:
 	var best := 1e9
 	if dir.x > 0.0001:
-		best = minf(best, (view.x - origin.x) / dir.x)
+		best = minf(best, (rect.end.x - origin.x) / dir.x)
 	elif dir.x < -0.0001:
-		best = minf(best, -origin.x / dir.x)
+		best = minf(best, (rect.position.x - origin.x) / dir.x)
 	if dir.y > 0.0001:
-		best = minf(best, (view.y - origin.y) / dir.y)
+		best = minf(best, (rect.end.y - origin.y) / dir.y)
 	elif dir.y < -0.0001:
-		best = minf(best, -origin.y / dir.y)
-	return best + SPAWN_MARGIN
+		best = minf(best, (rect.position.y - origin.y) / dir.y)
+	return best
+
+
+static func spawn_distance(angle: float, view: Vector2) -> float:
+	return ray_to_rect(FIRE_ANCHOR * view, Vector2.from_angle(angle), Rect2(Vector2.ZERO, view)) - SPAWN_INSET
+
+
+static func lane_factor(angle: float, view: Vector2, block_radius: float) -> float:
+	var runup := spawn_distance(angle, view) - (SHIELD_RADIUS + SHIELD_REACH + block_radius)
+	return clampf(runup / LANE_REFERENCE, LANE_MIN, 1.0)
+
+
+static func edge_distance(angle: float, view: Vector2) -> float:
+	return ray_to_rect(FIRE_ANCHOR * view, Vector2.from_angle(angle), Rect2(Vector2.ZERO, view).grow(-EDGE_INSET))
 
 
 static func resolve(kind: Kind, target: Target, streak: int) -> Dictionary:

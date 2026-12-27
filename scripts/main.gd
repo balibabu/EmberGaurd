@@ -99,7 +99,7 @@ func step(delta: float) -> void:
 		var entity := node as Entity
 		if entity == null:
 			continue
-		var hit: Dictionary = entity.step(delta, shield.arc_angle())
+		var hit: Dictionary = entity.step(delta, shield.arc_angle(), shield.arc_angle_prev())
 		if not hit.is_empty():
 			resolve_hit(entity, hit)
 	campfire.set_fuel(fuel / Rules.FUEL_MAX)
@@ -212,10 +212,15 @@ func spawn() -> void:
 	var kind := Rules.pick_kind(elapsed, rng)
 	var angle := rng.randf() * TAU
 	angle = Rules.fair_angle(prev_kind, prev_angle, prev_time, kind, angle, elapsed, rng)
+	spawn_at(kind, angle)
+
+
+func spawn_at(kind: Rules.Kind, angle: float) -> void:
 	var distance := Rules.spawn_distance(angle, view_size())
+	var lane := Rules.lane_factor(angle, view_size(), Rules.KIND_INFO[kind]["block"])
 	var entity: Entity = EntityScene.instantiate()
 	projectiles.add_child(entity)
-	entity.setup(kind, angle, distance, Rules.speed_scale(elapsed), rng)
+	entity.setup(kind, angle, distance, Rules.speed_scale(elapsed) * lane, rng)
 	prev_kind = kind
 	prev_angle = angle
 	prev_time = elapsed

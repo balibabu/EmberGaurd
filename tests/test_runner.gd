@@ -38,6 +38,9 @@ func run_all() -> void:
 	test_spawn_distance()
 	test_outcomes()
 	test_entity_hits()
+	test_shield_arc()
+	test_lane_factor()
+	test_edge_warnings()
 	test_campfire_look()
 	test_how_to_play()
 	test_run_and_retry()
@@ -106,12 +109,71 @@ func test_fairness() -> void:
 
 func test_spawn_distance() -> void:
 	var view := Rules.VIEW_SIZE
-	check(is_equal_approx(Rules.spawn_distance(0.0, view), 180.0 + Rules.SPAWN_MARGIN), "spawn right edge")
-	check(is_equal_approx(Rules.spawn_distance(-PI / 2.0, view), 268.8 + Rules.SPAWN_MARGIN), "spawn top edge")
-	check(is_equal_approx(Rules.spawn_distance(PI / 2.0, view), 371.2 + Rules.SPAWN_MARGIN), "spawn bottom edge")
+	check(is_equal_approx(Rules.spawn_distance(0.0, view), 180.0 - Rules.SPAWN_INSET), "spawn right edge")
+	check(is_equal_approx(Rules.spawn_distance(-PI / 2.0, view), 268.8 - Rules.SPAWN_INSET), "spawn top edge")
+	check(is_equal_approx(Rules.spawn_distance(PI / 2.0, view), 371.2 - Rules.SPAWN_INSET), "spawn bottom edge")
 	var diagonal := Rules.spawn_distance(-PI / 4.0, view)
-	check(is_equal_approx(diagonal, 180.0 * sqrt(2.0) + Rules.SPAWN_MARGIN), "spawn toward top-right exits via right edge")
-	check(Rules.spawn_distance(PI, view) > 180.0, "spawn left edge")
+	check(is_equal_approx(diagonal, 180.0 * sqrt(2.0) - Rules.SPAWN_INSET), "spawn toward top-right exits via right edge")
+	var closest: float = Rules.spawn_distance(PI, view)
+	var guard: float = Rules.SHIELD_RADIUS + Rules.SHIELD_REACH + Rules.KIND_INFO[Rules.Kind.STORM]["block"]
+	check(closest > guard + Rules.STORM_CRAWL_SPEED * Rules.STORM_TELEGRAPH, "every spawn point stays outside the guard ring for the whole telegraph")
+	var point := Rules.FIRE_ANCHOR * view + Vector2.from_angle(0.3) * Rules.edge_distance(0.3, view)
+	check(Rect2(Vector2.ZERO, view).grow(-Rules.EDGE_INSET).grow(0.5).has_point(point), "edge distance lands on the inset screen rect")
+
+
+func test_shield_arc() -> void:
+	var sheet: Dictionary = Art.SHEETS["shield"]
+	var image: Image = sheet["texture"].get_image()
+	var half := 0.0
+	var min_r := 1e9
+	var max_r := 0.0
+	var orbit: float = Rules.SHIELD_RADIUS / Art.SCALE
+	for y in range(0, int(sheet["h"]), 3):
+		for x in range(0, int(sheet["w"]), 3):
+			if image.get_pixel(x, y).a > 0.2:
+				var from_fire := Vector2(x - sheet["w"] * 0.5 + orbit, y - sheet["h"] * 0.5)
+				half = maxf(half, absf(from_fire.angle()))
+				min_r = minf(min_r, from_fire.length())
+				max_r = maxf(max_r, from_fire.length())
+	check(half <= Rules.SHIELD_HALF_ARC, "hit arc (%.1f deg) covers the shield art (%.1f deg)" % [rad_to_deg(Rules.SHIELD_HALF_ARC), rad_to_deg(half)])
+	check(absf((min_r + max_r) * 0.5 * Art.SCALE - Rules.SHIELD_RADIUS) < 1.5, "shield art is centred on the orbit radius")
+	check((max_r - min_r) * 0.5 * Art.SCALE <= Rules.SHIELD_REACH + 0.5, "shield reach covers the art's thickness")
+
+
+func test_lane_factor() -> void:
+	var view := Rules.VIEW_SIZE
+	var side: float = Rules.lane_factor(0.0, view, 24.0)
+	check(is_equal_approx(side, Rules.LANE_MIN), "side lanes use the minimum speed factor")
+	check(Rules.lane_factor(-PI / 2.0, view, 24.0) > side, "top lane faster than the sides")
+	check(is_equal_approx(Rules.lane_factor(PI / 2.0, view, 24.0), 1.0), "bottom lanes at full speed")
+
+
+func test_edge_warnings() -> void:
+	var live := get_viewport().get_visible_rect().size
+	var inset := Rect2(Vector2.ZERO, live).grow(-Rules.EDGE_INSET)
+	for angle in [PI, 0.0, -PI / 2.0, PI / 2.0, PI * 0.75]:
+		var entity := make_entity(Rules.Kind.STORM, angle, Rules.spawn_distance(angle, live))
+		entity.step(DT, 0.0)
+		check(entity.marker.visible, "edge marker shown at spawn (angle %.2f)" % angle)
+		var marker_world: Vector2 = entity.position + entity.marker.position + Rules.FIRE_ANCHOR * live
+		check(inset.grow(0.5).has_point(marker_world), "edge marker sits inside the inset rect (angle %.2f)" % angle)
+		check(is_equal_approx(entity.marker.rotation, angle), "edge marker points at the fire")
+		var elapsed := 0.0
+		var hit := {}
+		for i in 300:
+			hit = entity.step(DT, angle + PI)
+			elapsed += DT
+			if not hit.is_empty():
+				break
+		check(not entity.marker.visible, "edge marker hidden once underway (angle %.2f)" % angle)
+		check(hit.get("target") == Rules.Target.FIRE, "unblocked storm reaches the fire (angle %.2f)" % angle)
+		entity.free()
+	var view := Rules.VIEW_SIZE
+	var side: float = Rules.spawn_distance(0.0, view)
+	var guard: float = Rules.SHIELD_RADIUS + Rules.SHIELD_REACH + Rules.KIND_INFO[Rules.Kind.STORM]["block"]
+	var launch_run: float = side - Rules.STORM_CRAWL_SPEED * Rules.STORM_TELEGRAPH - guard
+	check(side > -Rules.KIND_INFO[Rules.Kind.STORM]["block"], "side storm telegraphs on screen")
+	check(launch_run >= Rules.STORM_LAUNCH_SPEED * 0.15, "side storm still has a visible flight after the telegraph")
 
 
 func test_outcomes() -> void:
@@ -175,6 +237,22 @@ func test_entity_hits() -> void:
 		if not hit.is_empty():
 			break
 	check(hit.get("target") == Rules.Target.SHIELD, "rain at shield edge still blocked")
+	entity.free()
+	entity = make_entity(Rules.Kind.RAIN, 0.0, spawn)
+	hit = {}
+	for i in 120:
+		hit = entity.step(DT, edge + deg_to_rad(2.0))
+		if not hit.is_empty():
+			break
+	check(hit.get("target") == Rules.Target.FIRE, "rain just past the art's end is not blocked")
+	entity.free()
+	entity = make_entity(Rules.Kind.RAIN, 0.0, spawn)
+	hit = {}
+	for i in 120:
+		hit = entity.step(DT, edge + deg_to_rad(1.0), deg_to_rad(10.0))
+		if not hit.is_empty():
+			break
+	check(hit.get("target") == Rules.Target.SHIELD, "shield that swept past the drop's angle this frame still blocks")
 	entity.free()
 	entity = make_entity(Rules.Kind.STORM, 0.0, 240.0)
 	var start_dist := entity.dist

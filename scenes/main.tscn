@@ -23,9 +23,9 @@ position = Vector2(180, 268.8)
 
 [node name="Campfire" parent="World/Arena" instance=ExtResource("4")]
 
-[node name="ShieldPivot" parent="World/Arena" instance=ExtResource("5")]
-
 [node name="Projectiles" type="Node2D" parent="World/Arena"]
+
+[node name="ShieldPivot" parent="World/Arena" instance=ExtResource("5")]
 
 [node name="HUD" parent="." instance=ExtResource("6")]
 

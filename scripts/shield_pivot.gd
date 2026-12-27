@@ -2,6 +2,7 @@ class_name ShieldPivot
 extends Node2D
 
 var flash_left := 0.0
+var prev_rotation := 0.0
 
 @onready var shield_sprite: SheetAnim = $Shield
 
@@ -17,11 +18,16 @@ func _process(delta: float) -> void:
 
 
 func turn(direction: int, delta: float) -> void:
+	prev_rotation = rotation
 	rotation = wrapf(rotation + direction * Rules.SHIELD_SPEED * delta, 0.0, TAU)
 
 
 func arc_angle() -> float:
 	return rotation - PI / 2.0
+
+
+func arc_angle_prev() -> float:
+	return prev_rotation - PI / 2.0
 
 
 func flash() -> void:
