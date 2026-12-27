@@ -21,7 +21,12 @@ func _process(_delta: float) -> void:
 	save.path = "user://emberguard_test.cfg"
 	run_all()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save.path))
+	await finish()
+
+
+func finish() -> void:
 	get_tree().root.get_node("Audio").stop_all()
+	await get_tree().create_timer(0.1).timeout
 	get_tree().quit(1 if failures > 0 else 0)
 
 

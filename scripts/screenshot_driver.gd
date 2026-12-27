@@ -72,6 +72,7 @@ func run() -> void:
 	await snap("10_effects")
 	print("screenshots done")
 	Audio.stop_all()
+	await wait(0.1)
 	get_tree().quit()
 
 
