@@ -1,8 +1,14 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/hud.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/sprites/icon_pause.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/sprites/icon_audio_on.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/sprites/arrow_left.png" id="4"]
+[ext_resource type="Texture2D" path="res://assets/sprites/arrow_right.png" id="5"]
 
 [node name="HUD" type="CanvasLayer"]
+process_mode = 3
+layer = 1
 script = ExtResource("1")
 
 [node name="Root" type="Control" parent="."]
@@ -18,10 +24,12 @@ mouse_filter = 2
 layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
-offset_top = 10.0
-offset_bottom = 44.0
+offset_top = 12.0
+offset_bottom = 48.0
 grow_horizontal = 2
-theme_override_colors/font_color = Color(0.960784, 0.952941, 0.92549, 1)
+theme_override_colors/font_shadow_color = Color(0.0705882, 0.0901961, 0.14902, 1)
+theme_override_constants/shadow_offset_x = 2
+theme_override_constants/shadow_offset_y = 2
 theme_override_font_sizes/font_size = 28
 text = "0"
 horizontal_alignment = 1
@@ -30,42 +38,69 @@ horizontal_alignment = 1
 layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
-offset_top = 44.0
-offset_bottom = 64.0
+offset_top = 48.0
+offset_bottom = 66.0
 grow_horizontal = 2
 theme_override_colors/font_color = Color(1, 0.85098, 0.290196, 1)
+theme_override_colors/font_shadow_color = Color(0.0705882, 0.0901961, 0.14902, 1)
+theme_override_constants/shadow_offset_x = 2
+theme_override_constants/shadow_offset_y = 2
 theme_override_font_sizes/font_size = 14
 text = "x1"
 horizontal_alignment = 1
 
-[node name="HintLeft" type="Label" parent="Root"]
+[node name="MuteButton" type="TextureButton" parent="Root"]
+layout_mode = 1
+anchors_preset = 0
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 40.0
+offset_bottom = 40.0
+focus_mode = 0
+texture_normal = ExtResource("3")
+ignore_texture_size = true
+stretch_mode = 3
+
+[node name="PauseButton" type="TextureButton" parent="Root"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -40.0
+offset_top = 8.0
+offset_right = -8.0
+offset_bottom = 40.0
+grow_horizontal = 0
+focus_mode = 0
+texture_normal = ExtResource("2")
+ignore_texture_size = true
+stretch_mode = 3
+
+[node name="HintLeft" type="TextureRect" parent="Root"]
 layout_mode = 1
 anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
-offset_left = 16.0
-offset_top = -64.0
-offset_right = 40.0
-offset_bottom = -24.0
+offset_left = 14.0
+offset_top = -56.0
+offset_right = 26.0
+offset_bottom = -36.0
 grow_vertical = 0
-theme_override_colors/font_color = Color(1, 1, 1, 0.6)
-theme_override_font_sizes/font_size = 32
-text = "<"
+mouse_filter = 2
+texture = ExtResource("4")
 
-[node name="HintRight" type="Label" parent="Root"]
+[node name="HintRight" type="TextureRect" parent="Root"]
 layout_mode = 1
 anchors_preset = 3
 anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -40.0
-offset_top = -64.0
-offset_right = -16.0
-offset_bottom = -24.0
+offset_left = -26.0
+offset_top = -56.0
+offset_right = -14.0
+offset_bottom = -36.0
 grow_horizontal = 0
 grow_vertical = 0
-theme_override_colors/font_color = Color(1, 1, 1, 0.6)
-theme_override_font_sizes/font_size = 32
-text = ">"
-horizontal_alignment = 2
+mouse_filter = 2
+texture = ExtResource("5")

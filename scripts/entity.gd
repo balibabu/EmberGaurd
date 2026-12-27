@@ -24,7 +24,7 @@ func setup(p_kind: Rules.Kind, p_angle: float, p_dist: float, speed_scale: float
 	radius = info["radius"]
 	speed = info["speed"] * speed_scale
 	position = Vector2.from_angle(angle) * dist
-	rotation = angle
+	rotation = 0.0 if kind == Rules.Kind.FIREFLY else angle
 	apply_skin()
 
 
@@ -33,7 +33,8 @@ func step(delta: float, shield_angle: float) -> Dictionary:
 	advance(delta)
 	var previous := position
 	position = Vector2.from_angle(travel_angle()) * dist
-	rotation = (position - previous).angle()
+	if kind != Rules.Kind.FIREFLY:
+		rotation = (position - previous).angle()
 	animate(delta)
 	if previous.length() > Rules.SHIELD_RADIUS + radius and dist <= Rules.SHIELD_RADIUS + radius:
 		var spread: float = asin(clampf(radius / maxf(dist, radius), 0.0, 1.0))
@@ -76,11 +77,23 @@ func animate(delta: float) -> void:
 	update_visual(int(frame_time) % int(info["frames"]))
 
 
+const TEXTURES := {
+	Rules.Kind.RAIN: preload("res://assets/sprites/raindrop_sheet.png"),
+	Rules.Kind.STORM: preload("res://assets/sprites/stormdrop_sheet.png"),
+	Rules.Kind.MOTH: preload("res://assets/sprites/moth_sheet.png"),
+	Rules.Kind.FIREFLY: preload("res://assets/sprites/firefly_sheet.png"),
+}
+
+
 func apply_skin() -> void:
-	queue_redraw()
+	sprite.texture = TEXTURES[kind]
+	sprite.hframes = int(Rules.KIND_INFO[kind]["frames"])
+	sprite.frame = 0
+	modulate = Color.WHITE
 
 
-func update_visual(_frame: int) -> void:
+func update_visual(frame: int) -> void:
+	sprite.frame = frame
 	if kind == Rules.Kind.STORM:
 		if flash_left > 0.0:
 			modulate = Color(2.0, 2.0, 2.4)
@@ -88,24 +101,3 @@ func update_visual(_frame: int) -> void:
 			modulate = Color(1.3, 1.4, 1.6) if int(age * 10.0) % 2 == 0 else Color(0.7, 0.8, 1.0)
 		else:
 			modulate = Color.WHITE
-	queue_redraw()
-
-
-func _draw() -> void:
-	match kind:
-		Rules.Kind.RAIN:
-			var c: Color = Rules.COLORS["rain"]
-			draw_colored_polygon(PackedVector2Array([Vector2(6, 0), Vector2(-1, -5), Vector2(-1, 5)]), c)
-			draw_circle(Vector2(1, 0), 5.0, c)
-			draw_circle(Vector2(3, -1), 1.5, Rules.COLORS["white"])
-		Rules.Kind.STORM:
-			draw_colored_polygon(PackedVector2Array([Vector2(9, 0), Vector2(0, 9), Vector2(-9, 0), Vector2(0, -9)]), Rules.COLORS["storm"])
-			draw_colored_polygon(PackedVector2Array([Vector2(4, 0), Vector2(0, 4), Vector2(-4, 0), Vector2(0, -4)]), Rules.COLORS["storm_core"])
-		Rules.Kind.MOTH:
-			draw_circle(Vector2.ZERO, 8.0, Rules.COLORS["moth_dark"])
-			draw_circle(Vector2.ZERO, 4.5, Rules.COLORS["moth"])
-			draw_circle(Vector2(5, -2), 1.0, Rules.COLORS["flame_core"])
-			draw_circle(Vector2(5, 2), 1.0, Rules.COLORS["flame_core"])
-		Rules.Kind.FIREFLY:
-			draw_circle(Vector2.ZERO, 8.0, Color(Rules.COLORS["firefly_glow"], 0.35))
-			draw_circle(Vector2.ZERO, 4.5, Rules.COLORS["firefly"])

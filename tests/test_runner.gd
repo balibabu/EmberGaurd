@@ -1,4 +1,4 @@
-extends SceneTree
+extends Node
 
 var failures := 0
 var checks := 0
@@ -13,12 +13,15 @@ func check(condition: bool, label: String) -> void:
 		printerr("FAIL: " + label)
 
 
-func _process(_delta: float) -> bool:
+func _process(_delta: float) -> void:
 	if started:
-		return true
+		return
 	started = true
+	var save: Node = get_tree().root.get_node("SaveData")
+	save.path = "user://emberguard_test.cfg"
 	run_all()
-	return false
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(save.path))
+	get_tree().quit(1 if failures > 0 else 0)
 
 
 func run_all() -> void:
@@ -30,10 +33,11 @@ func run_all() -> void:
 	test_outcomes()
 	test_entity_hits()
 	test_run_and_retry()
+	test_pause_and_menu()
 	test_bot_run()
 	test_steering()
+	test_save_data()
 	print("checks=%d failures=%d" % [checks, failures])
-	quit(1 if failures > 0 else 0)
 
 
 func test_drain() -> void:
@@ -127,7 +131,7 @@ func test_outcomes() -> void:
 
 func make_entity(kind: Rules.Kind, p_angle: float, p_dist: float) -> Entity:
 	var entity: Entity = load("res://scenes/entity.tscn").instantiate()
-	root.add_child(entity)
+	get_tree().root.add_child(entity)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1
 	entity.setup(kind, p_angle, p_dist, 1.0, rng)
@@ -183,9 +187,63 @@ func test_entity_hits() -> void:
 
 func make_main() -> Main:
 	var main: Main = load("res://scenes/main.tscn").instantiate()
-	root.add_child(main)
+	get_tree().root.add_child(main)
 	main.set_process(false)
+	main.rng.seed = 20241227
+	main.start_game()
 	return main
+
+
+func test_pause_and_menu() -> void:
+	var main: Main = load("res://scenes/main.tscn").instantiate()
+	get_tree().root.add_child(main)
+	main.set_process(false)
+	check(main.state == Rules.GameState.MENU, "boots into main menu")
+	check(main.menu.visible and not main.game_over_ui.visible, "menu visible, game over hidden")
+	main.pause_game()
+	check(main.state == Rules.GameState.MENU, "pause ignored in menu")
+	main.start_game()
+	main.touches = {0: 1}
+	main.step(DT)
+	main.pause_game()
+	check(main.state == Rules.GameState.PAUSED, "pause enters paused state")
+	check(main.get_tree().paused, "pause freezes the scene tree")
+	check(main.pause_menu.visible, "pause overlay shown")
+	var rotation_now: float = main.shield.rotation
+	main.touches = {}
+	main.step(DT)
+	check(is_equal_approx(main.shield.rotation, rotation_now), "shield holds still while paused")
+	main.resume_game()
+	check(main.state == Rules.GameState.PLAYING and not main.get_tree().paused, "resume restores play")
+	check(not main.pause_menu.visible, "pause overlay hidden on resume")
+	main.go_to_menu()
+	check(main.state == Rules.GameState.MENU and main.menu.visible, "menu button returns to menu")
+	check(not main.hud.pause_button.visible, "hud hidden in menu")
+	check(main.shield.visible and main.campfire.visible, "campfire and shield visible in menu")
+	main.free()
+
+
+func test_save_data() -> void:
+	var save: Node = get_tree().root.get_node("SaveData")
+	var previous_best: int = save.best_score
+	var previous_muted: bool = save.muted
+	check(save.submit_score(previous_best + 5), "beating best score is reported")
+	check(save.best_score == previous_best + 5, "best score stored")
+	check(not save.submit_score(0), "lower score does not replace best")
+	var reloaded: Node = load("res://scripts/save_data.gd").new()
+	reloaded.path = save.path
+	reloaded.load_data()
+	check(reloaded.best_score == previous_best + 5, "best score persisted to disk")
+	save.set_muted(not previous_muted)
+	var reloaded_muted: Node = load("res://scripts/save_data.gd").new()
+	reloaded_muted.path = save.path
+	reloaded_muted.load_data()
+	check(reloaded_muted.muted == not previous_muted, "mute state persisted to disk")
+	save.set_muted(previous_muted)
+	save.best_score = previous_best
+	save.save_data()
+	reloaded.free()
+	reloaded_muted.free()
 
 
 func finish_dying(main: Main) -> void:

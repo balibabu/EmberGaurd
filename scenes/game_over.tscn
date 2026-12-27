@@ -1,8 +1,10 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/game_over.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/sprites/icon_trophy_small.png" id="2"]
 
 [node name="GameOver" type="CanvasLayer"]
+process_mode = 3
 visible = false
 layer = 5
 script = ExtResource("1")
@@ -23,35 +25,87 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-color = Color(0, 0, 0, 0.55)
+color = Color(0.0705882, 0.0901961, 0.14902, 0.72)
 
-[node name="Center" type="CenterContainer" parent="Root"]
+[node name="Panel" type="PanelContainer" parent="Root"]
 layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -110.0
+offset_top = -108.0
+offset_right = 110.0
+offset_bottom = 108.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Panel" type="PanelContainer" parent="Root/Center"]
+[node name="VBox" type="VBoxContainer" parent="Root/Panel"]
 layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
 
-[node name="VBox" type="VBoxContainer" parent="Root/Center/Panel"]
+[node name="Title" type="Label" parent="Root/Panel/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 12
-
-[node name="Title" type="Label" parent="Root/Center/Panel/VBox"]
-layout_mode = 2
+theme_override_colors/font_color = Color(0.909804, 0.247059, 0.294118, 1)
+theme_override_colors/font_shadow_color = Color(0.0705882, 0.0901961, 0.14902, 1)
+theme_override_constants/shadow_offset_x = 2
+theme_override_constants/shadow_offset_y = 2
+theme_override_font_sizes/font_size = 21
 text = "GAME OVER"
 horizontal_alignment = 1
 
-[node name="Score" type="Label" parent="Root/Center/Panel/VBox"]
+[node name="ScoreCaption" type="Label" parent="Root/Panel/VBox"]
 layout_mode = 2
-text = "SCORE 0"
+theme_override_font_sizes/font_size = 14
+text = "SCORE"
 horizontal_alignment = 1
 
-[node name="Retry" type="Button" parent="Root/Center/Panel/VBox"]
+[node name="ScoreValue" type="Label" parent="Root/Panel/VBox"]
 layout_mode = 2
+theme_override_colors/font_shadow_color = Color(0.0705882, 0.0901961, 0.14902, 1)
+theme_override_constants/shadow_offset_x = 2
+theme_override_constants/shadow_offset_y = 2
+theme_override_font_sizes/font_size = 28
+text = "0"
+horizontal_alignment = 1
+
+[node name="BestRow" type="HBoxContainer" parent="Root/Panel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+alignment = 1
+
+[node name="Trophy" type="TextureRect" parent="Root/Panel/VBox/BestRow"]
+layout_mode = 2
+custom_minimum_size = Vector2(12, 12)
+size_flags_vertical = 4
+mouse_filter = 2
+texture = ExtResource("2")
+modulate = Color(1, 0.85098, 0.290196, 1)
+
+[node name="BestLabel" type="Label" parent="Root/Panel/VBox/BestRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "BEST 0"
+
+[node name="NewBest" type="Label" parent="Root/Panel/VBox"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.85098, 0.290196, 1)
+theme_override_font_sizes/font_size = 14
+text = "NEW BEST!"
+horizontal_alignment = 1
+
+[node name="Retry" type="Button" parent="Root/Panel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 21
 text = "RETRY"
 
-[connection signal="pressed" from="Root/Center/Panel/VBox/Retry" to="." method="_on_retry_pressed"]
+[node name="Menu" type="Button" parent="Root/Panel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "MENU"
+
+[connection signal="pressed" from="Root/Panel/VBox/Retry" to="." method="_on_retry_pressed"]
+[connection signal="pressed" from="Root/Panel/VBox/Menu" to="." method="_on_menu_pressed"]

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dm5ivl41a4kxp"
-path="res://.godot/imported/04_extinguish.png-a322fc1446a081b99736747205db63eb.ctex"
+uid="uid://ch5nkwyb6fj1j"
+path="res://.godot/imported/icon_trophy_small.png-9f7b47edbe0d23fb365df7b5c507659b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://screenshots/04_extinguish.png"
-dest_files=["res://.godot/imported/04_extinguish.png-a322fc1446a081b99736747205db63eb.ctex"]
+source_file="res://assets/sprites/icon_trophy_small.png"
+dest_files=["res://.godot/imported/icon_trophy_small.png-9f7b47edbe0d23fb365df7b5c507659b.ctex"]
 
 [params]
 

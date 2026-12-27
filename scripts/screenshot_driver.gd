@@ -3,11 +3,6 @@ extends Node
 
 var main: Main
 var out_dir := ""
-var phase := 0
-var timer := 0.0
-var touch_tested := false
-var touch_released := false
-var restart_pending := false
 
 
 func _ready() -> void:
@@ -20,60 +15,75 @@ func _ready() -> void:
 		return
 	main.rng.seed = 2024
 	DirAccess.make_dir_recursive_absolute(out_dir)
+	run()
 
 
-func _process(delta: float) -> void:
-	timer += delta
-	match phase:
-		0:
-			if timer >= 0.4:
-				snap("01_gameplay_start")
-				next()
-		1:
-			Bot.drive(main)
-			if timer >= 0.2 and not touch_tested:
-				touch_tested = true
-				send_touch(true, Vector2(90, 500))
-				print("touch zones after press: ", main.touches)
-			if timer >= 0.7 and not touch_released:
-				touch_released = true
-				send_touch(false, Vector2(90, 500))
-				print("touch zones after release: ", main.touches)
-			if timer >= 5.0:
-				snap("02_gameplay")
-				next()
-		2:
-			Bot.drive(main)
-			main.fuel = 18.0
-			if timer >= 0.5:
-				snap("03_low_fuel")
-				main.fuel = 0.01
-				next()
-		3:
-			if main.dying and timer >= 0.35:
-				snap("04_extinguish")
-				next()
-			if timer > 3.0:
-				next()
-		4:
-			if main.state == Rules.GameState.GAME_OVER:
-				snap("05_game_over")
-				restart_pending = true
-				next()
-		5:
-			if restart_pending:
-				restart_pending = false
-				main.start_game()
-			Bot.drive(main)
-			if timer >= 1.0:
-				snap("06_retry")
-				print("screenshots done")
-				get_tree().quit()
+func run() -> void:
+	await wait(0.9)
+	await snap("01_menu")
+	await press(main.menu.play_button)
+	await wait(0.5)
+	await snap("02_gameplay_start")
+	await play_bot(4.5)
+	send_touch(true, Vector2(90, 500))
+	await wait(0.2)
+	print("touch zones after press: ", main.touches)
+	send_touch(false, Vector2(90, 500))
+	await wait(0.1)
+	print("touch zones after release: ", main.touches)
+	await play_bot(0.5)
+	await snap("03_gameplay")
+	await press(main.hud.pause_button)
+	await wait(0.3)
+	print("state after pause press: ", main.state)
+	await snap("04_pause")
+	await press(main.pause_menu.resume_button)
+	await wait(0.4)
+	print("state after resume press: ", main.state)
+	main.fuel = 18.0
+	await play_bot(0.5)
+	await snap("05_low_fuel")
+	main.fuel = 0.01
+	await wait_for(func() -> bool: return main.dying, 3.0)
+	await wait(0.25)
+	await snap("06_extinguish")
+	await wait_for(func() -> bool: return main.state == Rules.GameState.GAME_OVER, 3.0)
+	await wait(0.7)
+	await snap("07_game_over")
+	await press(main.game_over_ui.retry_button)
+	await wait(0.3)
+	print("state after retry press: ", main.state)
+	await play_bot(1.0)
+	await snap("08_retry")
+	await press(main.hud.pause_button)
+	await wait(0.3)
+	await press(main.pause_menu.menu_button)
+	await wait(0.6)
+	print("state after menu press: ", main.state, " best ", SaveData.best_score)
+	await snap("09_menu_best")
+	print("screenshots done")
+	get_tree().quit()
 
 
-func next() -> void:
-	phase += 1
-	timer = 0.0
+func play_bot(seconds: float) -> void:
+	var elapsed := 0.0
+	while elapsed < seconds and main.state == Rules.GameState.PLAYING:
+		Bot.drive(main)
+		await get_tree().process_frame
+		elapsed += get_process_delta_time()
+
+
+func wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+
+
+func wait_for(predicate: Callable, timeout: float) -> void:
+	var elapsed := 0.0
+	while elapsed < timeout:
+		if predicate.call():
+			return
+		await get_tree().process_frame
+		elapsed += get_process_delta_time()
 
 
 func snap(name: String) -> void:
@@ -82,6 +92,13 @@ func snap(name: String) -> void:
 	var path := out_dir.path_join(name + ".png")
 	image.save_png(path)
 	print("saved ", path)
+
+
+func press(button: Control) -> void:
+	var center: Vector2 = button.get_global_rect().get_center()
+	send_touch(true, center)
+	await get_tree().process_frame
+	send_touch(false, center)
 
 
 func send_touch(pressed: bool, logical: Vector2) -> void:

@@ -10,6 +10,8 @@ const EntityScene := preload("res://scenes/entity.tscn")
 @onready var shield: ShieldPivot = $World/Arena/ShieldPivot
 @onready var projectiles: Node2D = $World/Arena/Projectiles
 @onready var hud: Hud = $HUD
+@onready var menu: MainMenu = $MainMenu
+@onready var pause_menu: PauseMenu = $PauseMenu
 @onready var game_over_ui: GameOverScreen = $GameOver
 
 var state: Rules.GameState = Rules.GameState.MENU
@@ -33,13 +35,17 @@ var rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	rng.randomize()
 	get_viewport().size_changed.connect(layout)
 	layout()
-	start_game()
+	hud.set_muted(SaveData.muted)
+	go_to_menu()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shots="):
 			add_child(ScreenshotDriver.new())
+		elif arg == "--autotest":
+			add_child(load("res://tests/test_runner.gd").new())
 
 
 func view_size() -> Vector2:
@@ -52,6 +58,11 @@ func layout() -> void:
 	background.configure(view, arena.position)
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and state == Rules.GameState.PLAYING and not dying:
+		pause_game()
+
+
 func _process(delta: float) -> void:
 	update_shake(delta)
 	if freeze_timer > 0.0:
@@ -62,7 +73,8 @@ func _process(delta: float) -> void:
 		if die_timer >= Rules.EXTINGUISH_TIME:
 			dying = false
 			state = Rules.GameState.GAME_OVER
-			game_over_ui.open(score, 0)
+			var is_best := SaveData.submit_score(score)
+			game_over_ui.open(score, SaveData.best_score, is_best)
 		return
 	if state == Rules.GameState.PLAYING:
 		step(delta)
@@ -96,6 +108,8 @@ func step(delta: float) -> void:
 
 
 func start_game() -> void:
+	get_tree().paused = false
+	state = Rules.GameState.PLAYING
 	clear_projectiles()
 	score = 0
 	streak = 0
@@ -115,8 +129,11 @@ func start_game() -> void:
 	shield.rotation = 0.0
 	shield.show()
 	campfire.reset()
+	menu.hide()
+	pause_menu.hide()
 	game_over_ui.hide()
-	state = Rules.GameState.PLAYING
+	hud.show_game(true)
+	hud.update_run(score, streak, hint_time, false)
 
 
 func begin_game_over() -> void:
@@ -129,6 +146,45 @@ func begin_game_over() -> void:
 	campfire.extinguish()
 	shield.hide()
 	hud.update_run(score, streak, hint_time, true)
+
+
+func pause_game() -> void:
+	if state != Rules.GameState.PLAYING or dying:
+		return
+	state = Rules.GameState.PAUSED
+	touches.clear()
+	get_tree().paused = true
+	pause_menu.show()
+
+
+func resume_game() -> void:
+	if state != Rules.GameState.PAUSED:
+		return
+	state = Rules.GameState.PLAYING
+	touches.clear()
+	get_tree().paused = false
+	pause_menu.hide()
+
+
+func go_to_menu() -> void:
+	get_tree().paused = false
+	state = Rules.GameState.MENU
+	clear_projectiles()
+	touches.clear()
+	freeze_timer = 0.0
+	dying = false
+	campfire.reset()
+	shield.rotation = 0.0
+	shield.show()
+	pause_menu.hide()
+	game_over_ui.hide()
+	hud.show_game(false)
+	menu.open(SaveData.best_score)
+
+
+func toggle_mute() -> void:
+	SaveData.set_muted(not SaveData.muted)
+	hud.set_muted(SaveData.muted)
 
 
 func spawn() -> void:
@@ -195,6 +251,12 @@ func update_shake(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		if state == Rules.GameState.PLAYING:
+			pause_game()
+		elif state == Rules.GameState.PAUSED:
+			resume_game()
+		return
 	var touch := event as InputEventScreenTouch
 	if touch == null:
 		return
