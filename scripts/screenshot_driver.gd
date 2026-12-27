@@ -61,7 +61,17 @@ func run() -> void:
 	await wait(0.6)
 	print("state after menu press: ", main.state, " best ", SaveData.best_score)
 	await snap("09_menu_best")
+	await press(main.menu.play_button)
+	await wait(0.2)
+	Burst.spawn(main.arena, Vector2(0, -44), "rain", Vector2.UP)
+	Burst.spawn(main.arena, Vector2(0, 44), "storm", Vector2.DOWN)
+	Burst.spawn(main.arena, Vector2(-44, 0), "moth", Vector2.LEFT)
+	Burst.spawn(main.arena, Vector2(44, 0), "catch", Vector2.RIGHT)
+	Burst.spawn(main.arena, Vector2(0, -8), "fire", Vector2.UP)
+	await wait(0.14)
+	await snap("10_effects")
 	print("screenshots done")
+	Audio.stop_all()
 	get_tree().quit()
 
 

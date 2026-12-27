@@ -21,6 +21,7 @@ var game_visible := false
 
 func _ready() -> void:
 	UiTheme.apply(root)
+	Audio.attach_clicks(root)
 	pause_button.pressed.connect(func() -> void: pause_pressed.emit())
 	mute_button.pressed.connect(func() -> void: mute_pressed.emit())
 	get_viewport().size_changed.connect(apply_safe_margins)

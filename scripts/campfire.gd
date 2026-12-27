@@ -18,6 +18,7 @@ var frame_time := 0.0
 
 @onready var flame: Sprite2D = $Flame
 @onready var smoke: CPUParticles2D = $Smoke
+@onready var embers: CPUParticles2D = $Embers
 
 
 func _process(delta: float) -> void:
@@ -63,6 +64,7 @@ func reset() -> void:
 	frame_time = 0.0
 	flame.visible = true
 	smoke.emitting = false
+	embers.emitting = true
 	update_look()
 	queue_redraw()
 
@@ -88,6 +90,7 @@ func extinguish_now() -> void:
 	extinguished = true
 	die_flicker = 0.0
 	flame.visible = false
+	embers.emitting = false
 	smoke.restart()
 
 

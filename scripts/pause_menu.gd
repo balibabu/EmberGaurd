@@ -12,6 +12,7 @@ signal menu_pressed
 
 func _ready() -> void:
 	UiTheme.apply($Root)
+	Audio.attach_clicks($Root)
 
 
 func _on_resume_pressed() -> void:

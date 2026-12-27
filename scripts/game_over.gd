@@ -15,6 +15,7 @@ signal menu_pressed
 
 func _ready() -> void:
 	UiTheme.apply(root)
+	Audio.attach_clicks(root)
 
 
 func open(score: int, best: int, is_new_best: bool) -> void:

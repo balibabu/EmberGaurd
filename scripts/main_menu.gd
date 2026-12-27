@@ -10,6 +10,7 @@ signal play_pressed
 
 func _ready() -> void:
 	UiTheme.apply(root)
+	Audio.attach_clicks(root)
 	play_button.pressed.connect(func() -> void: play_pressed.emit())
 	play_button.resized.connect(func() -> void: play_button.pivot_offset = play_button.size * 0.5)
 	var pulse := create_tween().set_loops().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)

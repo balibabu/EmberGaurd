@@ -129,6 +129,7 @@ func start_game() -> void:
 	shield.rotation = 0.0
 	shield.show()
 	campfire.reset()
+	Audio.set_fire_lit(true)
 	menu.hide()
 	pause_menu.hide()
 	game_over_ui.hide()
@@ -144,6 +145,8 @@ func begin_game_over() -> void:
 	touches.clear()
 	clear_projectiles()
 	campfire.extinguish()
+	Audio.play("extinguish")
+	Audio.set_fire_lit(false)
 	shield.hide()
 	hud.update_run(score, streak, hint_time, true)
 
@@ -174,6 +177,7 @@ func go_to_menu() -> void:
 	freeze_timer = 0.0
 	dying = false
 	campfire.reset()
+	Audio.set_fire_lit(true)
 	shield.rotation = 0.0
 	shield.show()
 	pause_menu.hide()
@@ -185,6 +189,9 @@ func go_to_menu() -> void:
 func toggle_mute() -> void:
 	SaveData.set_muted(not SaveData.muted)
 	hud.set_muted(SaveData.muted)
+	Audio.refresh_ambience()
+	if not SaveData.muted:
+		Audio.play("button", 1.0, -4.0)
 
 
 func spawn() -> void:
@@ -208,17 +215,35 @@ func resolve_hit(entity: Entity, hit: Dictionary) -> void:
 	freeze_timer = maxf(freeze_timer, outcome["freeze"])
 	shake = maxf(shake, outcome["shake"])
 	if hit["target"] == Rules.Target.SHIELD:
-		shield.flash()
+		match hit["kind"]:
+			Rules.Kind.RAIN:
+				shield.flash()
+				Burst.spawn(arena, entity.position, "rain", entity.position.normalized())
+				Audio.play("block_rain", 1.0, -4.0)
+			Rules.Kind.STORM:
+				shield.flash()
+				Burst.spawn(arena, entity.position, "storm", entity.position.normalized())
+				Audio.play("block_heavy", 1.1)
+			Rules.Kind.MOTH:
+				shield.flash()
+				Burst.spawn(arena, entity.position, "moth", entity.position.normalized())
+				Audio.play("block_heavy", 0.9)
 	else:
 		match hit["kind"]:
 			Rules.Kind.RAIN:
 				campfire.hit_flash(Rules.COLORS["rain"].lerp(Rules.COLORS["white"], 0.6), 0.12)
+				Audio.play("fizzle", 1.0)
 			Rules.Kind.STORM:
 				campfire.hit_flash(Rules.COLORS["storm"], 0.16)
+				Audio.play("fizzle", 0.85)
 			Rules.Kind.MOTH:
 				campfire.flicker_rapidly()
+				Audio.play("fizzle", 0.7)
+		Burst.spawn(arena, entity.position.normalized() * 8.0, "fire", entity.position.normalized().rotated(PI) * 0.4 + Vector2.UP)
 	if outcome["catch"]:
 		campfire.swell()
+		Burst.spawn(arena, Vector2.ZERO, "catch")
+		Audio.chime(streak)
 	projectiles.remove_child(entity)
 	entity.queue_free()
 

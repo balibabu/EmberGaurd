@@ -12,6 +12,7 @@ boot_splash/show_image=false
 [autoload]
 
 SaveData="*res://scripts/save_data.gd"
+Audio="*res://scripts/audio.gd"
 
 [display]
 

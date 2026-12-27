@@ -29,6 +29,10 @@ GOLD = hx("FFD94A")
 AMBER = hx("FFA726")
 
 
+def clamp01(v):
+    return max(0.0, min(1.0, v))
+
+
 def blank(w, h):
     return Image.new("RGBA", (w, h), (0, 0, 0, 0))
 
@@ -338,6 +342,18 @@ def make_glow():
     save(img, "glow.png")
 
 
+def make_smoke():
+    size = 16
+    img = blank(size, size)
+    for y in range(size):
+        for x in range(size):
+            d = math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2)
+            a = clamp01((1.0 - d / (size / 2)) * 1.8) * 0.85
+            if a > 0.0:
+                img.putpixel((x, y), (255, 255, 255, int(a * 255)))
+    save(img, "smoke.png")
+
+
 def make_particle():
     save(blank(4, 4), "particle.png")
     img = blank(4, 4)
@@ -428,6 +444,7 @@ def main():
     make_firefly()
     make_background()
     make_glow()
+    make_smoke()
     make_particle()
     make_icons()
     make_app_icons(fire, shield)
