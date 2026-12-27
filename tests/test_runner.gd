@@ -211,6 +211,10 @@ func test_pause_and_menu() -> void:
 	main.start_game()
 	main.touches = {0: 1}
 	main.step(DT)
+	var view: Vector2 = main.view_size()
+	check(main.hud.hint_left.position.y > view.y - 90.0 and main.hud.hint_right.position.y > view.y - 90.0, "hint arrows sit at the bottom corners")
+	check(main.hud.hint_left.get_global_rect().end.x < view.x * 0.5 and main.hud.hint_right.position.x > view.x * 0.5, "hint arrows sit on their own halves")
+	check(main.hud.hint_left.visible and main.hud.hint_right.visible, "hint arrows shown until both halves are used")
 	main.pause_game()
 	check(main.state == Rules.GameState.PAUSED, "pause enters paused state")
 	check(main.get_tree().paused, "pause freezes the scene tree")

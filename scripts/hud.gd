@@ -60,7 +60,7 @@ func apply_safe_margins() -> void:
 	var right := 8.0
 	var top := 8.0
 	var bottom := 10.0
-	if safe.size.x > 0 and safe.size.y > 0 and window_size.x > 0.0:
+	if safe.size.x > 0 and safe.size.y > 0 and safe.end.x <= window_size.x and safe.end.y <= window_size.y:
 		var scale := window_size / view
 		left = maxf(left, safe.position.x / scale.x)
 		top = maxf(top, safe.position.y / scale.y)
