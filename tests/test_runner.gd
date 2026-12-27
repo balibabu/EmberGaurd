@@ -1,0 +1,271 @@
+extends SceneTree
+
+var failures := 0
+var checks := 0
+var started := false
+const DT := 1.0 / 60.0
+
+
+func check(condition: bool, label: String) -> void:
+	checks += 1
+	if not condition:
+		failures += 1
+		printerr("FAIL: " + label)
+
+
+func _process(_delta: float) -> bool:
+	if started:
+		return true
+	started = true
+	run_all()
+	return false
+
+
+func run_all() -> void:
+	test_drain()
+	test_multiplier()
+	test_phases()
+	test_fairness()
+	test_spawn_distance()
+	test_outcomes()
+	test_entity_hits()
+	test_run_and_retry()
+	test_bot_run()
+	test_steering()
+	print("checks=%d failures=%d" % [checks, failures])
+	quit(1 if failures > 0 else 0)
+
+
+func test_drain() -> void:
+	check(is_equal_approx(Rules.fuel_drain(0.0), 3.0), "drain at 0s")
+	check(is_equal_approx(Rules.fuel_drain(9.9), 3.0), "drain at 9.9s")
+	check(is_equal_approx(Rules.fuel_drain(10.0), 3.4), "drain at 10s")
+	check(is_equal_approx(Rules.fuel_drain(59.0), 5.0), "drain at 59s")
+	check(is_equal_approx(Rules.fuel_drain(75.0), 5.8), "drain at 75s")
+	check(is_equal_approx(Rules.fuel_drain(80.0), 6.0), "drain caps at 6.0")
+	check(is_equal_approx(Rules.fuel_drain(500.0), 6.0), "drain stays capped")
+
+
+func test_multiplier() -> void:
+	check(Rules.multiplier(0) == 1 and Rules.multiplier(4) == 1, "multiplier tier 1")
+	check(Rules.multiplier(5) == 2 and Rules.multiplier(9) == 2, "multiplier tier 2")
+	check(Rules.multiplier(10) == 3 and Rules.multiplier(19) == 3, "multiplier tier 3")
+	check(Rules.multiplier(20) == 5 and Rules.multiplier(99) == 5, "multiplier tier 5")
+
+
+func test_phases() -> void:
+	check(is_equal_approx(Rules.spawn_interval(0.0), 1.35), "interval phase 1")
+	check(is_equal_approx(Rules.spawn_interval(14.9), 1.35), "interval phase 1 end")
+	check(is_equal_approx(Rules.spawn_interval(15.0), 1.05), "interval phase 2")
+	check(is_equal_approx(Rules.spawn_interval(35.0), 0.85), "interval phase 3")
+	check(is_equal_approx(Rules.spawn_interval(60.0), 0.8), "interval phase 4 start")
+	check(is_equal_approx(Rules.spawn_interval(90.0), 0.64), "interval phase 4 mid")
+	check(is_equal_approx(Rules.spawn_interval(120.0), 0.48), "interval phase 4 floor")
+	check(is_equal_approx(Rules.spawn_interval(999.0), 0.48), "interval floor holds")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var counts := {Rules.Kind.RAIN: 0, Rules.Kind.STORM: 0, Rules.Kind.MOTH: 0, Rules.Kind.FIREFLY: 0}
+	for i in 20000:
+		counts[Rules.pick_kind(5.0, rng)] += 1
+	check(counts[Rules.Kind.STORM] == 0 and counts[Rules.Kind.MOTH] == 0, "phase 1 has no storm or moth")
+	check(absf(float(counts[Rules.Kind.FIREFLY]) / 20000.0 - 0.35) < 0.02, "phase 1 firefly share ~35%")
+	counts = {Rules.Kind.RAIN: 0, Rules.Kind.STORM: 0, Rules.Kind.MOTH: 0, Rules.Kind.FIREFLY: 0}
+	for i in 20000:
+		counts[Rules.pick_kind(100.0, rng)] += 1
+	check(absf(float(counts[Rules.Kind.MOTH]) / 20000.0 - 0.2) < 0.02, "phase 4 moth share ~20%")
+	check(absf(float(counts[Rules.Kind.STORM]) / 20000.0 - 0.25) < 0.02, "phase 4 storm share ~25%")
+
+
+func test_fairness() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var same := Rules.fair_angle(Rules.Kind.RAIN, 1.0, 10.0, Rules.Kind.STORM, 1.05, 10.2, rng)
+	check(is_equal_approx(same, 1.05), "same category keeps angle")
+	var late := Rules.fair_angle(Rules.Kind.RAIN, 1.0, 10.0, Rules.Kind.FIREFLY, 1.05, 10.6, rng)
+	check(is_equal_approx(late, 1.05), "outside window keeps angle")
+	var apart := Rules.fair_angle(Rules.Kind.RAIN, 1.0, 10.0, Rules.Kind.FIREFLY, 2.2, 10.3, rng)
+	check(is_equal_approx(apart, 2.2), "already separated keeps angle")
+	var pushed := Rules.fair_angle(Rules.Kind.RAIN, 1.0, 10.0, Rules.Kind.FIREFLY, 1.05, 10.3, rng)
+	check(Rules.angular_distance(1.0, pushed) >= Rules.FAIRNESS_SEPARATION - 0.001, "unfair angle is pushed to 55deg")
+	check(pushed >= 0.0 and pushed < TAU, "pushed angle stays wrapped")
+	var none := Rules.fair_angle(-1, 1.0, 10.0, Rules.Kind.FIREFLY, 1.05, 10.3, rng)
+	check(is_equal_approx(none, 1.05), "first spawn is unconstrained")
+
+
+func test_spawn_distance() -> void:
+	var view := Rules.VIEW_SIZE
+	check(is_equal_approx(Rules.spawn_distance(0.0, view), 180.0 + Rules.SPAWN_MARGIN), "spawn right edge")
+	check(is_equal_approx(Rules.spawn_distance(-PI / 2.0, view), 268.8 + Rules.SPAWN_MARGIN), "spawn top edge")
+	check(is_equal_approx(Rules.spawn_distance(PI / 2.0, view), 371.2 + Rules.SPAWN_MARGIN), "spawn bottom edge")
+	var diagonal := Rules.spawn_distance(-PI / 4.0, view)
+	check(is_equal_approx(diagonal, 180.0 * sqrt(2.0) + Rules.SPAWN_MARGIN), "spawn toward top-right exits via right edge")
+	check(Rules.spawn_distance(PI, view) > 180.0, "spawn left edge")
+
+
+func test_outcomes() -> void:
+	var o := Rules.resolve(Rules.Kind.RAIN, Rules.Target.SHIELD, 7)
+	check(o["points"] == 2 and o["fuel"] == 0.0 and o["streak"] == 7, "rain blocked: +2, streak kept")
+	o = Rules.resolve(Rules.Kind.STORM, Rules.Target.SHIELD, 0)
+	check(o["points"] == 4 and is_equal_approx(o["freeze"], 0.04), "storm blocked: +4 with hit pause")
+	o = Rules.resolve(Rules.Kind.MOTH, Rules.Target.SHIELD, 0)
+	check(o["points"] == 8 and is_equal_approx(o["freeze"], 0.05), "moth blocked: +8 with hit pause")
+	o = Rules.resolve(Rules.Kind.RAIN, Rules.Target.FIRE, 9)
+	check(o["fuel"] == -22.0 and o["streak"] == 0 and o["points"] == 0, "rain hits fire: -22 fuel, streak reset")
+	o = Rules.resolve(Rules.Kind.STORM, Rules.Target.FIRE, 9)
+	check(o["fuel"] == -30.0 and o["streak"] == 0, "storm hits fire: -30 fuel, streak reset")
+	o = Rules.resolve(Rules.Kind.MOTH, Rules.Target.FIRE, 9)
+	check(o["fuel"] == -35.0 and o["streak"] == 0, "moth hits fire: -35 fuel, streak reset")
+	o = Rules.resolve(Rules.Kind.FIREFLY, Rules.Target.SHIELD, 9)
+	check(o["points"] == 0 and o["fuel"] == 0.0 and o["streak"] == 0, "firefly blocked: nothing gained, streak reset")
+	o = Rules.resolve(Rules.Kind.FIREFLY, Rules.Target.FIRE, 4)
+	check(o["fuel"] == 12.0 and o["streak"] == 5 and o["points"] == 20, "catch reaching streak 5 scores x2")
+	o = Rules.resolve(Rules.Kind.FIREFLY, Rules.Target.FIRE, 9)
+	check(o["streak"] == 10 and o["points"] == 30, "catch reaching streak 10 scores x3")
+	o = Rules.resolve(Rules.Kind.FIREFLY, Rules.Target.FIRE, 19)
+	check(o["streak"] == 20 and o["points"] == 50, "catch reaching streak 20 scores x5")
+
+
+func make_entity(kind: Rules.Kind, p_angle: float, p_dist: float) -> Entity:
+	var entity: Entity = load("res://scenes/entity.tscn").instantiate()
+	root.add_child(entity)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1
+	entity.setup(kind, p_angle, p_dist, 1.0, rng)
+	return entity
+
+
+func test_entity_hits() -> void:
+	var entity := make_entity(Rules.Kind.RAIN, 0.0, 60.0)
+	var hit := {}
+	for i in 40:
+		hit = entity.step(DT, 0.0)
+		if not hit.is_empty():
+			break
+	check(hit.get("target") == Rules.Target.SHIELD, "rain in front of shield is blocked")
+	entity.free()
+	entity = make_entity(Rules.Kind.RAIN, 0.0, 60.0)
+	hit = {}
+	for i in 120:
+		hit = entity.step(DT, PI)
+		if not hit.is_empty():
+			break
+	check(hit.get("target") == Rules.Target.FIRE, "rain behind shield hits fire")
+	entity.free()
+	entity = make_entity(Rules.Kind.RAIN, 0.0, 60.0)
+	hit = {}
+	var edge: float = Rules.SHIELD_HALF_ARC + asin(5.0 / 49.0) - 0.02
+	for i in 120:
+		hit = entity.step(DT, edge)
+		if not hit.is_empty():
+			break
+	check(hit.get("target") == Rules.Target.SHIELD, "rain at shield edge still blocked")
+	entity.free()
+	entity = make_entity(Rules.Kind.STORM, 0.0, 240.0)
+	var start_dist := entity.dist
+	entity.step(DT, PI)
+	check(is_equal_approx(start_dist - entity.dist, Rules.STORM_CRAWL_SPEED * DT), "storm crawls during telegraph")
+	for i in 36:
+		entity.step(DT, PI)
+	var before := entity.dist
+	entity.step(DT, PI)
+	check(before - entity.dist > Rules.STORM_LAUNCH_SPEED * DT * 0.9, "storm launches fast after telegraph")
+	check(entity.launched, "storm flagged as launched")
+	entity.free()
+	entity = make_entity(Rules.Kind.MOTH, 0.0, 120.0)
+	var min_dist := 120.0
+	for i in 60:
+		entity.step(DT, PI)
+		min_dist = minf(min_dist, entity.dist)
+	check(entity.dist < 120.0 - 100.0, "moth closes in steadily")
+	check(absf(entity.travel_angle() - 0.0) <= 0.2, "moth wobble stays within band")
+	entity.free()
+
+
+func make_main() -> Main:
+	var main: Main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	main.set_process(false)
+	return main
+
+
+func finish_dying(main: Main) -> void:
+	for i in 90:
+		main._process(DT)
+
+
+func test_run_and_retry() -> void:
+	var main := make_main()
+	check(main.state == Rules.GameState.PLAYING, "game starts in playing state")
+	check(main.fuel == 100.0 and main.score == 0 and main.streak == 0, "run starts with full fuel and zero score")
+	var frames := 0
+	while main.state == Rules.GameState.PLAYING and not main.dying and frames < 60 * 120:
+		main.step(DT)
+		frames += 1
+	check(main.state == Rules.GameState.PLAYING and main.dying, "idle shield eventually runs out of fuel")
+	check(main.fuel == 0.0, "fuel clamps to zero on death")
+	check(main.projectiles.get_child_count() == 0, "projectiles cleared on death")
+	check(not main.shield.visible, "shield hidden on death")
+	finish_dying(main)
+	check(main.state == Rules.GameState.GAME_OVER, "state reaches game over")
+	check(main.game_over_ui.visible, "game over panel shown")
+	var survival := frames * DT
+	var final_score := main.score
+	main.start_game()
+	check(main.state == Rules.GameState.PLAYING, "retry returns to playing")
+	check(main.fuel == 100.0 and main.score == 0 and main.elapsed == 0.0, "retry resets run values")
+	check(not main.game_over_ui.visible, "game over panel hidden on retry")
+	check(main.campfire.visible and not main.campfire.extinguished, "campfire relit on retry")
+	check(main.shield.visible, "shield back on retry")
+	print("idle run survived %.1fs with score %d" % [survival, final_score])
+	main.free()
+
+
+func test_bot_run() -> void:
+	var main := make_main()
+	var frames := 0
+	var max_streak := 0
+	var blocked := 0
+	while main.state == Rules.GameState.PLAYING and not main.dying and frames < 60 * 240:
+		Bot.drive(main)
+		var before := main.score
+		main.step(DT)
+		if main.score > before:
+			blocked += 1
+		max_streak = maxf(max_streak, main.streak)
+		frames += 1
+	var survived := frames * DT
+	finish_dying(main)
+	check(main.state == Rules.GameState.GAME_OVER, "bot run reaches game over")
+	check(survived > 25.0, "bot survives longer than a passive run")
+	check(max_streak >= 5, "bot builds a streak")
+	print("bot run: %.1fs survived, score %d, best streak %d" % [survived, main.score, max_streak])
+	main.free()
+
+
+func test_steering() -> void:
+	var main := make_main()
+	var start := main.shield.rotation
+	main.touches = {0: 0}
+	main.step(DT)
+	check(wrapf(main.shield.rotation - start, -PI, PI) < 0.0, "left zone rotates counter-clockwise")
+	main.touches = {0: 1}
+	main.shield.rotation = 0.0
+	main.step(DT)
+	check(main.shield.rotation > 0.0, "right zone rotates clockwise")
+	main.touches = {0: 0, 1: 1}
+	var both := main.shield.rotation
+	main.step(DT)
+	check(is_equal_approx(main.shield.rotation, both), "both zones held stops the shield")
+	main.touches = {}
+	main.step(DT)
+	check(is_equal_approx(main.shield.rotation, both), "no touch stops the shield instantly")
+	var half_turn := PI / (Rules.SHIELD_SPEED)
+	check(half_turn > 0.35 and half_turn < 0.40, "180 degree turn takes 0.35 to 0.40 seconds")
+	var t := 0.0
+	main.shield.rotation = 0.0
+	main.touches = {0: 1}
+	while t < 1.0 and main.shield.rotation < PI:
+		main.step(DT)
+		t += DT
+	check(absf(t - PI / Rules.SHIELD_SPEED) < 0.02, "measured half turn matches tuning target")
+	main.free()

@@ -1,0 +1,204 @@
+class_name Main
+extends Node
+
+const EntityScene := preload("res://scenes/entity.tscn")
+
+@onready var world: Node2D = $World
+@onready var background: Background = $World/Background
+@onready var arena: Node2D = $World/Arena
+@onready var campfire: Campfire = $World/Arena/Campfire
+@onready var shield: ShieldPivot = $World/Arena/ShieldPivot
+@onready var projectiles: Node2D = $World/Arena/Projectiles
+@onready var hud: Hud = $HUD
+@onready var game_over_ui: GameOverScreen = $GameOver
+
+var state: Rules.GameState = Rules.GameState.MENU
+var score := 0
+var streak := 0
+var fuel := Rules.FUEL_MAX
+var elapsed := 0.0
+var spawn_timer := 0.0
+var hint_time := 0.0
+var freeze_timer := 0.0
+var shake := 0.0
+var die_timer := 0.0
+var dying := false
+var moved_left := false
+var moved_right := false
+var prev_kind := -1
+var prev_angle := 0.0
+var prev_time := -100.0
+var touches := {}
+var rng := RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	rng.randomize()
+	get_viewport().size_changed.connect(layout)
+	layout()
+	start_game()
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--shots="):
+			add_child(ScreenshotDriver.new())
+
+
+func view_size() -> Vector2:
+	return get_viewport().get_visible_rect().size
+
+
+func layout() -> void:
+	var view := view_size()
+	arena.position = view * Rules.FIRE_ANCHOR
+	background.configure(view, arena.position)
+
+
+func _process(delta: float) -> void:
+	update_shake(delta)
+	if freeze_timer > 0.0:
+		freeze_timer -= delta
+		return
+	if dying:
+		die_timer += delta
+		if die_timer >= Rules.EXTINGUISH_TIME:
+			dying = false
+			state = Rules.GameState.GAME_OVER
+			game_over_ui.open(score, 0)
+		return
+	if state == Rules.GameState.PLAYING:
+		step(delta)
+
+
+func step(delta: float) -> void:
+	elapsed += delta
+	hint_time += delta
+	fuel -= Rules.fuel_drain(elapsed) * delta
+	var direction := steer_direction()
+	if direction < 0:
+		moved_left = true
+	elif direction > 0:
+		moved_right = true
+	shield.turn(direction, delta)
+	spawn_timer -= delta
+	if spawn_timer <= 0.0:
+		spawn()
+		spawn_timer = Rules.spawn_interval(elapsed)
+	for node in projectiles.get_children():
+		var entity := node as Entity
+		if entity == null:
+			continue
+		var hit: Dictionary = entity.step(delta, shield.arc_angle())
+		if not hit.is_empty():
+			resolve_hit(entity, hit)
+	campfire.set_fuel(fuel / Rules.FUEL_MAX)
+	hud.update_run(score, streak, hint_time, moved_left and moved_right)
+	if fuel <= 0.0:
+		begin_game_over()
+
+
+func start_game() -> void:
+	clear_projectiles()
+	score = 0
+	streak = 0
+	fuel = Rules.FUEL_MAX
+	elapsed = 0.0
+	hint_time = 0.0
+	spawn_timer = Rules.FIRST_SPAWN_DELAY
+	freeze_timer = 0.0
+	shake = 0.0
+	die_timer = 0.0
+	dying = false
+	moved_left = false
+	moved_right = false
+	prev_kind = -1
+	prev_time = -100.0
+	touches.clear()
+	shield.rotation = 0.0
+	shield.show()
+	campfire.reset()
+	game_over_ui.hide()
+	state = Rules.GameState.PLAYING
+
+
+func begin_game_over() -> void:
+	fuel = 0.0
+	campfire.set_fuel(0.0)
+	dying = true
+	die_timer = 0.0
+	touches.clear()
+	clear_projectiles()
+	campfire.extinguish()
+	shield.hide()
+	hud.update_run(score, streak, hint_time, true)
+
+
+func spawn() -> void:
+	var kind := Rules.pick_kind(elapsed, rng)
+	var angle := rng.randf() * TAU
+	angle = Rules.fair_angle(prev_kind, prev_angle, prev_time, kind, angle, elapsed, rng)
+	var distance := Rules.spawn_distance(angle, view_size())
+	var entity: Entity = EntityScene.instantiate()
+	projectiles.add_child(entity)
+	entity.setup(kind, angle, distance, Rules.speed_scale(elapsed), rng)
+	prev_kind = kind
+	prev_angle = angle
+	prev_time = elapsed
+
+
+func resolve_hit(entity: Entity, hit: Dictionary) -> void:
+	var outcome := Rules.resolve(hit["kind"], hit["target"], streak)
+	streak = outcome["streak"]
+	score += outcome["points"]
+	fuel = clampf(fuel + outcome["fuel"], 0.0, Rules.FUEL_MAX)
+	freeze_timer = maxf(freeze_timer, outcome["freeze"])
+	shake = maxf(shake, outcome["shake"])
+	if hit["target"] == Rules.Target.SHIELD:
+		shield.flash()
+	else:
+		match hit["kind"]:
+			Rules.Kind.RAIN:
+				campfire.hit_flash(Rules.COLORS["rain"].lerp(Rules.COLORS["white"], 0.6), 0.12)
+			Rules.Kind.STORM:
+				campfire.hit_flash(Rules.COLORS["storm"], 0.16)
+			Rules.Kind.MOTH:
+				campfire.flicker_rapidly()
+	if outcome["catch"]:
+		campfire.swell()
+	projectiles.remove_child(entity)
+	entity.queue_free()
+
+
+func clear_projectiles() -> void:
+	for node in projectiles.get_children():
+		projectiles.remove_child(node)
+		node.queue_free()
+
+
+func steer_direction() -> int:
+	var left := Input.is_physical_key_pressed(KEY_LEFT) or Input.is_physical_key_pressed(KEY_A)
+	var right := Input.is_physical_key_pressed(KEY_RIGHT) or Input.is_physical_key_pressed(KEY_D)
+	for zone in touches.values():
+		if zone == 0:
+			left = true
+		else:
+			right = true
+	if left == right:
+		return 0
+	return -1 if left else 1
+
+
+func update_shake(delta: float) -> void:
+	if shake > 0.0:
+		shake = maxf(shake - 48.0 * delta, 0.0)
+		world.position = Vector2(rng.randf_range(-shake, shake), rng.randf_range(-shake, shake))
+	else:
+		world.position = Vector2.ZERO
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	var touch := event as InputEventScreenTouch
+	if touch == null:
+		return
+	if touch.pressed:
+		touches[touch.index] = 0 if touch.position.x < view_size().x * 0.5 else 1
+	else:
+		touches.erase(touch.index)
